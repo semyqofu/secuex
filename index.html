@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Secuex — Matrix-клиент в дизайне Material 3 Expressive</title>
+  <meta name="description" content="Secuex — Matrix-клиент для Android на чистом Kotlin в дизайне Material 3 Expressive (M3E): оптимистичная отправка, E2EE (Olm/Megolm без Rust SDK), фоновый онлайн и уведомления, свои папки, мгновенная смена языка и настроенный LRA-виброотклик.">
+  <meta name="theme-color" content="#006B54" id="metaThemeColor">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <script>
+    try {
+      var savedTheme = localStorage.getItem('secuex-theme');
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        document.documentElement.setAttribute('data-theme', savedTheme);
+      }
+      var savedAccent = localStorage.getItem('secuex-accent');
+      if (savedAccent === 'mint' || savedAccent === 'indigo' || savedAccent === 'coral' || savedAccent === 'amber') {
+        document.documentElement.setAttribute('data-accent', savedAccent);
+      } else {
+        document.documentElement.setAttribute('data-accent', 'mint');
+      }
+    } catch (_) {
+      document.documentElement.setAttribute('data-accent', 'mint');
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+  <!-- Decorative MD3 Expressive backdrop shapes -->
+  <div class="ambient-layer" aria-hidden="true">
+    <div class="ambient-orb ambient-orb--primary"></div>
+    <div class="ambient-orb ambient-orb--tertiary"></div>
+    <svg class="ambient-shape ambient-shape--top" viewBox="0 0 200 200">
+      <path d="M198.7,100.0L198.2,106.4L195.9,112.6L190.9,118.1L182.8,122.2L173.5,124.9L165.7,127.2L162.1,130.6L162.9,136.3L166.4,144.4L169.8,153.6L170.8,162.1L168.9,168.9L165.0,174.1L160.1,178.3L154.5,181.6L147.9,183.0L140.2,181.6L131.9,177.1L124.3,171.4L118.1,167.7L113.6,168.3L109.7,173.8L105.4,182.1L100.0,190.0L93.8,195.1L87.2,197.1L80.8,196.7L74.5,195.2L68.6,192.5L63.7,187.6L60.6,179.8L59.5,170.2L59.2,161.1L57.8,155.0L53.5,153.0L45.9,154.1L36.4,155.8L27.1,155.9L19.9,153.5L14.9,149.1L11.5,143.6L9.0,137.7L8.1,131.2L9.8,124.2L14.8,117.0L21.9,110.3L28.3,104.7L30.9,100.0L28.3,95.3L21.9,89.7L14.8,83.0L9.8,75.8L8.1,68.8L9.0,62.3L11.5,56.4L14.9,50.9L19.9,46.5L27.1,44.1L36.4,44.2L45.9,45.9L53.5,47.0L57.8,45.0L59.2,38.9L59.5,29.8L60.6,20.2L63.7,12.4L68.6,7.5L74.5,4.8L80.8,3.3L87.2,2.9L93.8,4.9L100.0,10.0L105.4,17.9L109.7,26.2L113.6,31.7L118.1,32.3L124.3,28.6L131.9,22.9L140.2,18.4L147.9,17.0L154.5,18.4L160.1,21.7L165.0,25.9L168.9,31.1L170.8,37.9L169.8,46.4L166.4,55.6L162.9,63.7L162.1,69.4L165.7,72.8L173.5,75.1L182.8,77.8L190.9,81.9L195.9,87.4L198.2,93.6Z" />
+    </svg>
+    <svg class="ambient-shape ambient-shape--bottom" viewBox="0 0 200 200">
+      <path d="M198.7,100.0L197.7,106.4L194.0,112.4L186.4,117.2L177.0,120.6L170.4,123.9L169.7,128.9L174.0,136.5L178.6,145.4L180.0,153.5L178.0,159.9L174.1,165.0L168.8,168.8L161.3,169.9L151.9,167.7L143.0,164.3L136.9,164.0L134.2,169.4L132.7,178.8L129.9,188.0L125.2,193.9L119.2,196.7L112.8,197.5L106.3,196.0L100.0,190.7L94.6,182.3L90.1,174.8L85.5,172.9L79.4,177.0L71.7,183.4L63.7,187.6L56.7,187.8L50.7,185.5L45.6,181.4L42.3,175.2L41.9,166.3L43.6,156.4L44.1,149.0L40.1,146.0L31.4,145.8L21.4,145.4L13.7,142.6L9.1,137.6L6.6,131.7L6.1,125.2L8.8,118.1L15.4,111.1L22.8,105.1L26.1,100.0L22.8,94.9L15.4,88.9L8.8,81.9L6.1,74.8L6.6,68.3L9.1,62.4L13.7,57.4L21.4,54.6L31.4,54.2L40.1,54.0L44.1,51.0L43.6,43.6L41.9,33.7L42.3,24.8L45.6,18.6L50.7,14.5L56.7,12.2L63.7,12.4L71.7,16.6L79.4,23.0L85.5,27.1L90.1,25.2L94.6,17.7L100.0,9.3L106.3,4.0L112.8,2.5L119.2,3.3L125.2,6.1L129.9,12.0L132.7,21.2L134.2,30.6L136.9,36.0L143.0,35.7L151.9,32.3L161.3,30.1L168.8,31.2L174.1,35.0L178.0,40.1L180.0,46.5L178.6,54.6L174.0,63.5L169.7,71.1L170.4,76.1L177.0,79.4L186.4,82.8L194.0,87.6L197.7,93.6Z" />
+    </svg>
+  </div>
+
+  <!-- Top App Bar (MD3 Expressive Floating Pill) -->
+  <header class="top-bar-wrap">
+    <nav class="top-bar" aria-label="Основная навигация">
+      <a class="brand" href="#top">
+        <img class="brand__icon" src="assets/favicon.svg" alt="" width="36" height="36">
+        <span class="brand__name">Secuex</span>
+      </a>
+
+      <div class="top-bar__links">
+        <a class="nav-link" href="#about" data-i18n="nav.about">О проекте</a>
+        <a class="nav-link" href="#features" data-i18n="nav.features">Возможности</a>
+        <a class="nav-link" href="#lab" data-i18n="nav.lab">Интерактив</a>
+        <a class="nav-link" href="#download" data-i18n="nav.download">Скачать</a>
+      </div>
+
+      <div class="top-bar__actions">
+        <button type="button" class="md-icon-btn" id="accentCycleBtn" aria-label="Сменить акцентный цвет" title="Accent preset">
+          <span class="accent-dot" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="md-icon-btn" id="langToggle" aria-label="Switch language" title="RU / EN">
+          <span class="lang-badge" id="langLabel">EN</span>
+        </button>
+        <button type="button" class="md-icon-btn" id="themeToggle" aria-label="Переключить тему" title="Тема">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+        <a class="md-btn md-btn--filled md-btn--compact" href="#download">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span data-i18n="nav.cta">APK</span>
+        </a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top" class="page-shell">
+    <!-- Hero Section -->
+    <section class="hero" id="about" aria-labelledby="hero-title">
+      <div class="hero__content">
+        <div class="eyebrow-chip">
+          <svg class="eyebrow-chip__shape" viewBox="0 0 200 200" aria-hidden="true">
+            <path fill="currentColor" d="M198.7,100.0L198.2,106.4L195.9,112.6L190.9,118.1L182.8,122.2L173.5,124.9L165.7,127.2L162.1,130.6L162.9,136.3L166.4,144.4L169.8,153.6L170.8,162.1L168.9,168.9L165.0,174.1L160.1,178.3L154.5,181.6L147.9,183.0L140.2,181.6L131.9,177.1L124.3,171.4L118.1,167.7L113.6,168.3L109.7,173.8L105.4,182.1L100.0,190.0L93.8,195.1L87.2,197.1L80.8,196.7L74.5,195.2L68.6,192.5L63.7,187.6L60.6,179.8L59.5,170.2L59.2,161.1L57.8,155.0L53.5,153.0L45.9,154.1L36.4,155.8L27.1,155.9L19.9,153.5L14.9,149.1L11.5,143.6L9.0,137.7L8.1,131.2L9.8,124.2L14.8,117.0L21.9,110.3L28.3,104.7L30.9,100.0L28.3,95.3L21.9,89.7L14.8,83.0L9.8,75.8L8.1,68.8L9.0,62.3L11.5,56.4L14.9,50.9L19.9,46.5L27.1,44.1L36.4,44.2L45.9,45.9L53.5,47.0L57.8,45.0L59.2,38.9L59.5,29.8L60.6,20.2L63.7,12.4L68.6,7.5L74.5,4.8L80.8,3.3L87.2,2.9L93.8,4.9L100.0,10.0L105.4,17.9L109.7,26.2L113.6,31.7L118.1,32.3L124.3,28.6L131.9,22.9L140.2,18.4L147.9,17.0L154.5,18.4L160.1,21.7L165.0,25.9L168.9,31.1L170.8,37.9L169.8,46.4L166.4,55.6L162.9,63.7L162.1,69.4L165.7,72.8L173.5,75.1L182.8,77.8L190.9,81.9L195.9,87.4L198.2,93.6Z" />
+          </svg>
+          <span data-i18n="hero.eyebrow">Material 3 Expressive · Android 8.0+ · v0.1.0</span>
+        </div>
+
+        <h1 id="hero-title" class="hero__title" data-i18n="hero.title">
+          Чистый Matrix-клиент с характером M3 Expressive
+        </h1>
+
+        <p class="hero__subtitle" data-i18n="hero.subtitle">
+          <strong>Secuex</strong> написан на чистом <strong>Kotlin</strong> без нативного Rust SDK: оптимистичная отправка сообщений, экспериментальный <strong>Olm / Megolm E2EE</strong>, постоянный фоновый онлайн, свои папки, мгновенная смена языка без моргания и настроенный <strong>LRA-виброотклик</strong>.
+        </p>
+
+        <div class="hero__actions">
+          <a class="md-btn md-btn--filled md-btn--xl" href="https://github.com/semyqofu/secuex/releases/latest" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span data-i18n="hero.download">Релизы на GitHub</span>
+          </a>
+
+          <a class="md-btn md-btn--tonal md-btn--xl" href="#lab">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="16" rx="4"></rect>
+              <path d="M8 10h8M8 14h5"></path>
+            </svg>
+            <span data-i18n="hero.tryLab">Интерактивное демо</span>
+          </a>
+
+          <a class="md-btn md-btn--outlined md-btn--xl" href="https://github.com/semyqofu/secuex" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+            </svg>
+            <span data-i18n="hero.github">GitHub</span>
+          </a>
+        </div>
+
+        <dl class="hero__stats" aria-label="Ключевые показатели Secuex">
+          <div class="stat-pill">
+            <dt data-i18n="stats.engineLabel">Ядро</dt>
+            <dd>Pure Kotlin</dd>
+          </div>
+          <div class="stat-pill">
+            <dt data-i18n="stats.e2eeLabel">Шифрование</dt>
+            <dd>Olm / Megolm</dd>
+          </div>
+          <div class="stat-pill">
+            <dt data-i18n="stats.uiLabel">Дизайн</dt>
+            <dd>M3E · 1.5.0</dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Interactive MD3 Expressive Secuex Phone Stage -->
+      <div class="hero__stage">
+        <div class="stage-backdrop" aria-hidden="true">
+          <svg class="stage-cookie" viewBox="0 0 200 200">
+            <path fill="currentColor" d="M198.7,100.0L198.5,106.5L197.6,112.9L195.9,119.1L193.1,124.9L188.8,130.2L183.2,134.5L176.5,137.7L169.2,140.0L162.0,141.5L155.6,142.7L150.4,144.2L146.6,146.6L144.2,150.4L142.7,155.6L141.5,162.0L140.0,169.2L137.7,176.5L134.5,183.2L130.2,188.8L124.9,193.1L119.1,195.9L112.9,197.6L106.5,198.5L100.0,198.7L93.5,198.5L87.1,197.6L80.9,195.9L75.1,193.1L69.8,188.8L65.5,183.2L62.3,176.5L60.0,169.2L58.5,162.0L57.3,155.6L55.8,150.4L53.4,146.6L49.6,144.2L44.4,142.7L38.0,141.5L30.8,140.0L23.5,137.7L16.8,134.5L11.2,130.2L6.9,124.9L4.1,119.1L2.4,112.9L1.5,106.5L1.3,100.0L1.5,93.5L2.4,87.1L4.1,80.9L6.9,75.1L11.2,69.8L16.8,65.5L23.5,62.3L30.8,60.0L38.0,58.5L44.4,57.3L49.6,55.8L53.4,53.4L55.8,49.6L57.3,44.4L58.5,38.0L60.0,30.8L62.3,23.5L65.5,16.8L69.8,11.2L75.1,6.9L80.9,4.1L87.1,2.4L93.5,1.5L100.0,1.3L106.5,1.5L112.9,2.4L119.1,4.1L124.9,6.9L130.2,11.2L134.5,16.8L137.7,23.5L140.0,30.8L141.5,38.0L142.7,44.4L144.2,49.6L146.6,53.4L150.4,55.8L155.6,57.3L162.0,58.5L169.2,60.0L176.5,62.3L183.2,65.5L188.8,69.8L193.1,75.1L195.9,80.9L197.6,87.1L198.5,93.5Z" />
+          </svg>
+        </div>
+
+        <div class="stage-column">
+          <div class="demo-phone" role="region" aria-label="Интерактивный чат Secuex">
+            <!-- Floating Header -->
+            <div class="phone-header">
+              <div class="phone-header__peer">
+                <div class="m3-avatar m3-avatar--cookie" id="demoAvatar" aria-hidden="true">
+                  <span id="demoAvatarText">A</span>
+                  <span class="m3-avatar__lock" title="E2EE">
+                    <svg viewBox="0 0 24 24" width="9" height="9" fill="currentColor" aria-hidden="true">
+                      <path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Z"/>
+                    </svg>
+                  </span>
+                </div>
+                <div class="phone-header__meta">
+                  <strong id="demoRoomName">Alice</strong>
+                  <span id="demoRoomStatus" class="phone-header__status">
+                    <span class="live-dot" aria-hidden="true"></span>
+                    <span data-i18n="demo.statusTyping">Печатает… · E2EE</span>
+                  </span>
+                </div>
+              </div>
+              <span class="sync-pill" id="demoSyncPill">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                  <path d="M3 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/>
+                </svg>
+                <span data-i18n="demo.syncLive">Онлайн</span>
+              </span>
+            </div>
+
+            <!-- Room Switcher Pills -->
+            <div class="phone-rooms" role="tablist" aria-label="Демо-комнаты Matrix">
+              <button type="button" class="room-pill is-active" data-room="alice" role="tab" aria-selected="true">Alice</button>
+              <button type="button" class="room-pill" data-room="design" role="tab" aria-selected="false">M3E Design</button>
+              <button type="button" class="room-pill" data-room="hq" role="tab" aria-selected="false">Matrix HQ</button>
+            </div>
+
+            <!-- Timeline -->
+            <div class="phone-timeline" id="demoTimeline" aria-live="polite"></div>
+
+            <!-- Quick reaction popover anchored below header inside phone -->
+            <div class="reaction-picker" id="reactionPicker" hidden role="toolbar" aria-label="Быстрые реакции"></div>
+
+            <!-- Reply bar -->
+            <div class="reply-bar" id="demoReplyBar" hidden>
+              <div class="reply-bar__body">
+                <strong id="demoReplySender"></strong>
+                <span id="demoReplyText"></span>
+              </div>
+              <button type="button" class="reply-bar__close" id="demoReplyCancel" aria-label="Отменить ответ">×</button>
+            </div>
+
+            <!-- Floating Composer -->
+            <form class="phone-composer" id="demoComposer">
+              <input
+                type="text"
+                id="demoInput"
+                class="phone-composer__input"
+                maxlength="240"
+                placeholder="Сообщение…"
+                data-i18n-placeholder="demo.placeholder"
+                autocomplete="off"
+                aria-label="Текст сообщения"
+              >
+              <button type="submit" class="phone-send-btn" aria-label="Отправить сообщение">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="22" y1="2" x2="11" y2="13"></line>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+              </button>
+            </form>
+            <p class="demo-hint" data-i18n="demo.hint">Нажмите на сообщение для реакции или ответа · отправка оптимистичная</p>
+          </div>
+
+          <!-- Accent Preset Switcher (exact 4 presets from SecuexTokens.kt) -->
+          <div class="accent-bar" role="group" aria-label="Акцентная палитра Secuex">
+            <span class="accent-bar__label" data-i18n="accent.label">Палитра:</span>
+            <button type="button" class="accent-swatch is-active" data-accent-pick="mint" title="Matrix Mint" aria-label="Matrix Mint" aria-pressed="true" style="--swatch:#0DBD8B"></button>
+            <button type="button" class="accent-swatch" data-accent-pick="indigo" title="Electric Indigo" aria-label="Electric Indigo" aria-pressed="false" style="--swatch:#5B5CE6"></button>
+            <button type="button" class="accent-swatch" data-accent-pick="coral" title="Coral Pulse" aria-label="Coral Pulse" aria-pressed="false" style="--swatch:#E05263"></button>
+            <button type="button" class="accent-swatch" data-accent-pick="amber" title="Amber Sun" aria-label="Amber Sun" aria-pressed="false" style="--swatch:#D97706"></button>
+            <span class="accent-bar__name" id="accentName">Matrix Mint</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Bento Grid -->
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="section__head">
+        <span class="section__kicker" data-i18n="features.kicker">Возможности</span>
+        <h2 id="features-title" class="section__title" data-i18n="features.title">
+          Всё нужное для Matrix — без тяжеловесного Rust SDK
+        </h2>
+        <p class="section__lead" data-i18n="features.lead">
+          Secuex спроектирован с акцентом на мгновенный отклик, нативный Material 3 Expressive и живые детали, которых не хватает обычным клиентам.
+        </p>
+      </div>
+
+      <div class="bento-grid">
+        <article class="m3-card m3-card--highlight">
+          <div class="m3-card__badge">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="3"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </div>
+          <h3 class="m3-card__title" data-i18n="features.e2eeTitle">Чистый Kotlin E2EE: Olm и Megolm</h3>
+          <p class="m3-card__text" data-i18n="features.e2eeText">
+            Сквозное шифрование реализовано на Kotlin с помощью <strong>Bouncy Castle</strong> (<code>bcprov-jdk18on</code>) без нативных библиотек Rust SDK: сессии Olm/Megolm, зашифрованные вложения (AES-256-CTR), запросы и пересылка ключей между устройствами (<code>m.room_key_request</code> / <code>m.forwarded_room_key</code>), отпечаток Ed25519 и повторная публикация ключей в один тап.
+          </p>
+          <div class="chip-row">
+            <span class="m3-chip">Olm / Megolm</span>
+            <span class="m3-chip">AES-256-CTR</span>
+            <span class="m3-chip">Ed25519</span>
+            <span class="m3-chip m3-chip--warn" data-i18n="features.e2eeWarn">Экспериментально · без аудита</span>
+          </div>
+        </article>
+
+        <article class="m3-card">
+          <div class="m3-card__badge">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </div>
+          <h3 class="m3-card__title" data-i18n="features.chatTitle">Оптимистичная отправка и реакции</h3>
+          <p class="m3-card__text" data-i18n="features.chatText">
+            Сообщения сразу появляются в ленте, пока отправляются в фоне. Свайп для ответа, редактирование, удаление (redaction), индикаторы набора и прочтения, догрузка истории и свои быстрые реакции (до 8 эмодзи).
+          </p>
+        </article>
+
+        <article class="m3-card">
+          <div class="m3-card__badge">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+          </div>
+          <h3 class="m3-card__title" data-i18n="features.syncTitle">Всегда онлайн и уведомления</h3>
+          <p class="m3-card__text" data-i18n="features.syncText">
+            Фоновый <code>MatrixSyncService</code> (<code>remoteMessaging</code>, <code>START_STICKY</code>) с <code>NetworkCallback</code>, автозапуском после перезагрузки, <code>set_presence=online</code>, 3 каналами уведомлений, кнопкой «Прочитано» и расшифровкой превью E2EE.
+          </p>
+        </article>
+
+        <article class="m3-card">
+          <div class="m3-card__badge">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </div>
+          <h3 class="m3-card__title" data-i18n="features.customTitle">Папки, переименование и аватарки</h3>
+          <p class="m3-card__text" data-i18n="features.customText">
+            Настраивайте вкладки (Все, Непрочитанные, Личные, Комнаты, Приглашения), создавайте свои папки с иконками, задавайте локальные и глобальные названия (с авто-фолбэком при <code>403</code>) и локальные аватарки.
+          </p>
+        </article>
+
+        <article class="m3-card">
+          <div class="m3-card__badge">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <polyline points="21 15 16 10 5 21"></polyline>
+            </svg>
+          </div>
+          <h3 class="m3-card__title" data-i18n="features.mediaTitle">Медиа, GIF и файлы</h3>
+          <p class="m3-card__text" data-i18n="features.mediaText">
+            Встроенные превью фото и анимированных GIF через <code>Coil</code>, просмотрщик медиа M3E с масштабированием и сохранение файлов в <code>Downloads/Secuex</code> с сохранением исходного формата.
+          </p>
+        </article>
+
+        <article class="m3-card m3-card--wide">
+          <div class="m3-card__badge">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 12h3l2-6 4 12 3-9 2 3h6"></path>
+            </svg>
+          </div>
+          <h3 class="m3-card__title" data-i18n="features.hapticsTitle">Настроенный виброотклик (LRA Haptics)</h3>
+          <p class="m3-card__text" data-i18n="features.hapticsText">
+            Построен на HD-примитивах <code>VibrationEffect.Composition</code> (<code>LOW_TICK</code>, <code>TICK</code>, <code>CLICK</code>, <code>THUD</code>, <code>QUICK_RISE</code>) через <code>USAGE_TOUCH</code>. На устройствах без примитивов (например, <strong>Sony Xperia 5 IV</strong> на Android 14 с <code>mSupportedBraking=[]</code>) автоматически переходит на аппаратные <code>TEXTURE_TICK</code> / <code>EFFECT_TICK</code>, чтобы импульсы оставались сухими и чёткими. В настройках есть 3 уровня силы, тест эффектов и ползунок шага прокрутки <code>48–240 dp</code>.
+          </p>
+          <div class="chip-row">
+            <span class="m3-chip">USAGE_TOUCH</span>
+            <span class="m3-chip">48–240 dp</span>
+            <span class="m3-chip" data-i18n="features.hapticsChip3">3 уровня силы</span>
+          </div>
+        </article>
+
+        <article class="m3-card">
+          <div class="m3-card__badge">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+          </div>
+          <h3 class="m3-card__title" data-i18n="features.i18nTitle">RU / EN без моргания</h3>
+          <p class="m3-card__text" data-i18n="features.i18nText">
+            Переключение <strong>Система / English / Русский</strong> обновляет <code>LocalContext</code>, <code>LocalConfiguration</code> и <code>LocalResources</code> прямо на лету — без пересоздания <code>MainActivity</code>.
+          </p>
+        </article>
+
+        <article class="m3-card">
+          <div class="m3-card__badge">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+              <line x1="10" y1="4" x2="10" y2="20"></line>
+            </svg>
+          </div>
+          <h3 class="m3-card__title" data-i18n="features.adaptiveTitle">Адаптивный M3E и Material You</h3>
+          <p class="m3-card__text" data-i18n="features.adaptiveText">
+            Динамические цвета, 4 встроенные палитры, органические формы (<code>Cookie4Sided</code>, <code>Cookie9Sided</code>, <code>Clover4Leaf</code>), плавающие шапка и композер, а также двухпанельный режим list-detail для планшетов и складных экранов.
+          </p>
+        </article>
+
+        <article class="m3-card">
+          <div class="m3-card__badge">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+              <polyline points="10 17 15 12 10 7"></polyline>
+              <line x1="15" y1="12" x2="3" y2="12"></line>
+            </svg>
+          </div>
+          <h3 class="m3-card__title" data-i18n="features.authTitle">Discovery, SSO и Demo-режим</h3>
+          <p class="m3-card__text" data-i18n="features.authText">
+            Поиск сервера через <code>.well-known</code>, вход по паролю, регистрация (в том числе по токену), SSO-редирект (<code>secuex://auth</code>) и локальный Demo-режим без создания аккаунта.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Interactive Lab: Screens, LRA Haptics Visualizer & Architecture -->
+    <section class="section" id="lab" aria-labelledby="lab-title">
+      <div class="section__head">
+        <span class="section__kicker" data-i18n="lab.kicker">Интерактивный обзор</span>
+        <h2 id="lab-title" class="section__title" data-i18n="lab.title">
+          Интерфейс, виброотклик и устройство проекта
+        </h2>
+        <p class="section__lead" data-i18n="lab.lead">
+          Переключайте вкладки ниже, чтобы осмотреть макеты экранов, протестировать модель LRA-импульсов и изучить стек и структуру кода.
+        </p>
+      </div>
+
+      <div class="lab-tabs" role="tablist" aria-label="Разделы обзора Secuex">
+        <button type="button" class="lab-tab is-active" data-tab="screens" role="tab" aria-selected="true" aria-controls="panel-screens" id="tab-screens" data-i18n="lab.tabScreens">Экраны M3E</button>
+        <button type="button" class="lab-tab" data-tab="haptics" role="tab" aria-selected="false" aria-controls="panel-haptics" id="tab-haptics" data-i18n="lab.tabHaptics">LRA Haptics</button>
+        <button type="button" class="lab-tab" data-tab="arch" role="tab" aria-selected="false" aria-controls="panel-arch" id="tab-arch" data-i18n="lab.tabArch">Стек и код</button>
+      </div>
+
+      <!-- Tab Panel 1: Screen Mockups -->
+      <div class="lab-panel is-active" id="panel-screens" role="tabpanel" aria-labelledby="tab-screens">
+        <div class="mockups-grid">
+          <!-- Mockup: Login -->
+          <article class="mockup-card">
+            <div class="mockup-screen">
+              <div class="mini-center">
+                <img src="assets/favicon.svg" alt="" width="40" height="40" class="mini-logo">
+                <strong>Secuex</strong>
+                <span class="mini-muted" data-i18n="mock.loginSub">Matrix · M3 Expressive</span>
+              </div>
+              <div class="mini-field">
+                <span class="mini-label">.well-known</span>
+                <span class="mini-value">matrix.org ✓</span>
+              </div>
+              <div class="mini-segmented">
+                <span class="is-on" data-i18n="mock.signIn">Вход</span>
+                <span data-i18n="mock.register">Регистрация</span>
+              </div>
+              <div class="mini-btn mini-btn--primary" data-i18n="mock.signInBtn">Войти в Matrix</div>
+              <div class="mini-btn mini-btn--tonal" data-i18n="mock.ssoBtn">SSO / OIDC</div>
+              <div class="mini-btn mini-btn--outline" data-i18n="mock.demoBtn">Демо-режим</div>
+            </div>
+            <div class="mockup-card__caption">
+              <strong data-i18n="mock.c0Title">Вход и .well-known</strong>
+              <span data-i18n="mock.c0Desc">Пароль, регистрация по токену, SSO (secuex://auth) и локальный Demo.</span>
+            </div>
+          </article>
+
+          <!-- Mockup: Room List & Folders -->
+          <article class="mockup-card">
+            <div class="mockup-screen">
+              <div class="mini-search" data-i18n="mock.search">Поиск комнат и людей…</div>
+              <div class="mini-chips">
+                <span class="is-on" data-i18n="mock.tabAll">Все</span>
+                <span data-i18n="mock.tabUnread">Непрочит.</span>
+                <span data-i18n="mock.tabWork">Работа</span>
+              </div>
+              <div class="mini-row">
+                <span class="mini-av mini-av--cookie">A</span>
+                <div class="mini-row__text">
+                  <strong>Alice</strong>
+                  <span data-i18n="mock.typing">Печатает…</span>
+                </div>
+                <span class="mini-badge">2</span>
+              </div>
+              <div class="mini-row">
+                <span class="mini-av mini-av--clover">S</span>
+                <div class="mini-row__text">
+                  <strong>Secuex M3E Design</strong>
+                  <span>22dp / 6dp tokens</span>
+                </div>
+                <span class="mini-badge">1</span>
+              </div>
+              <div class="mini-invite">
+                <div>
+                  <strong>Kotlin Compose</strong>
+                  <span data-i18n="mock.inviteFrom">Приглашение от Leo</span>
+                </div>
+                <div class="mini-invite__btns">
+                  <span class="is-ok">✓</span>
+                  <span>×</span>
+                </div>
+              </div>
+            </div>
+            <div class="mockup-card__caption">
+              <strong data-i18n="mock.c1Title">Чаты и свои папки</strong>
+              <span data-i18n="mock.c1Desc">Аватары Cookie9Sided/Clover4Leaf, фильтры, папки с иконками и карточки инвайтов.</span>
+            </div>
+          </article>
+
+          <!-- Mockup: Timeline & Quick Reactions -->
+          <article class="mockup-card">
+            <div class="mockup-screen">
+              <div class="mini-topbar">
+                <span>← Alice</span>
+                <span class="mini-lock">E2EE</span>
+              </div>
+              <div class="mini-bubbles">
+                <div class="mini-bubble mini-bubble--in" data-i18n="mock.msg1">Spring-физика огонь!</div>
+                <div class="mini-bubble mini-bubble--out" data-i18n="mock.msg2">И свайп-ответ сразу inline</div>
+              </div>
+              <div class="mini-reactions-sheet">
+                <span>👍</span><span>❤️</span><span>🔥</span><span>😂</span><span>🎉</span><span>👀</span>
+              </div>
+              <div class="mini-composer">
+                <span class="mini-plus">+</span>
+                <span class="mini-input-fake" data-i18n="mock.compose">Сообщение…</span>
+              </div>
+            </div>
+            <div class="mockup-card__caption">
+              <strong data-i18n="mock.c2Title">Лента и меню реакций</strong>
+              <span data-i18n="mock.c2Desc">Плавающая шапка, группировка пузырей, вложения фото/файлов и до 8 своих эмодзи.</span>
+            </div>
+          </article>
+
+          <!-- Mockup: Settings & Two-Pane -->
+          <article class="mockup-card">
+            <div class="mockup-screen">
+              <div class="mini-topbar">
+                <strong data-i18n="mock.settings">Настройки</strong>
+                <span class="mini-muted">v0.1.0</span>
+              </div>
+              <div class="mini-setting-row">
+                <span data-i18n="mock.dynColor">Dynamic Color</span>
+                <span class="mini-switch is-on"></span>
+              </div>
+              <div class="mini-setting-row">
+                <span data-i18n="mock.online">Всегда онлайн</span>
+                <span class="mini-switch is-on"></span>
+              </div>
+              <div class="mini-setting-row">
+                <span data-i18n="mock.lang">Язык</span>
+                <span class="mini-pill-sm">RU / EN</span>
+              </div>
+              <div class="mini-keybox">
+                <span>Ed25519</span>
+                <code>A7F2 9C4E •••• 31BD</code>
+              </div>
+            </div>
+            <div class="mockup-card__caption">
+              <strong data-i18n="mock.c3Title">Настройки и E2EE-ключи</strong>
+              <span data-i18n="mock.c3Desc">Material You, обход оптимизации батареи, LRA-отклик и отпечаток Ed25519.</span>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <!-- Tab Panel 2: LRA Haptics Lab -->
+      <div class="lab-panel" id="panel-haptics" role="tabpanel" aria-labelledby="tab-haptics" hidden>
+        <div class="haptics-lab">
+          <div class="haptics-lab__controls">
+            <h3 class="m3-card__title" data-i18n="haptics.title">Симулятор профилей SecuexHaptics.kt</h3>
+            <p class="m3-card__text" data-i18n="haptics.desc">
+              Выберите силу и нажмите на тип события — график покажет точный паттерн HD-примитивов (и задержку замедляющихся тиков прокрутки). На поддерживаемых Android-браузерах также сработает <code>navigator.vibrate</code>.
+            </p>
+
+            <div class="haptics-group">
+              <span class="haptics-label" data-i18n="haptics.strengthLabel">Сила отклика (scale)</span>
+              <div class="segmented-row" role="group" aria-label="Сила виброотклика">
+                <button type="button" class="seg-btn" data-strength="subtle" data-scale="0.6" data-i18n="haptics.subtle">Мягкий · 0.60×</button>
+                <button type="button" class="seg-btn is-active" data-strength="balanced" data-scale="0.82" data-i18n="haptics.balanced">Средний · 0.82×</button>
+                <button type="button" class="seg-btn" data-strength="crisp" data-scale="1.0" data-i18n="haptics.crisp">Чёткий · 1.00×</button>
+              </div>
+            </div>
+
+            <div class="haptics-group">
+              <span class="haptics-label" data-i18n="haptics.effectsLabel">Предпросмотр эффектов</span>
+              <div class="haptic-btn-grid">
+                <button type="button" class="md-btn md-btn--tonal md-btn--compact" data-haptic="tick" data-i18n="haptics.tick">Тик</button>
+                <button type="button" class="md-btn md-btn--tonal md-btn--compact" data-haptic="click" data-i18n="haptics.click">Клик</button>
+                <button type="button" class="md-btn md-btn--tonal md-btn--compact" data-haptic="swipe" data-i18n="haptics.swipe">Свайп</button>
+                <button type="button" class="md-btn md-btn--tonal md-btn--compact" data-haptic="reaction" data-i18n="haptics.reaction">Реакция</button>
+                <button type="button" class="md-btn md-btn--tonal md-btn--compact" data-haptic="confirm" data-i18n="haptics.confirm">Двойной</button>
+                <button type="button" class="md-btn md-btn--filled md-btn--compact" data-haptic="scroll" data-i18n="haptics.scroll">Прокрутка</button>
+              </div>
+            </div>
+
+            <div class="haptics-group">
+              <div class="slider-head">
+                <label class="haptics-label" for="hapticStepSlider" data-i18n="haptics.intervalLabel">Интервал тиков при пролистывании</label>
+                <span class="slider-value" id="hapticStepValue">96 dp</span>
+              </div>
+              <input type="range" id="hapticStepSlider" class="m3-slider" min="48" max="240" step="8" value="96">
+              <div class="slider-ticks">
+                <span>48 dp</span>
+                <span>240 dp</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="haptics-lab__scope">
+            <div class="scope-header">
+              <strong id="hapticScopeTitle">scrollDecelPreview()</strong>
+              <span class="scope-meta" id="hapticScopeMeta">PRIMITIVE_LOW_TICK × 5</span>
+            </div>
+            <div class="scope-canvas-wrap">
+              <canvas id="hapticCanvas" width="520" height="210" aria-label="Визуализация импульсов LRA-виброотклика"></canvas>
+            </div>
+            <div class="scope-notes" id="hapticScopeNote" data-i18n="haptics.noteDefault">
+              Fallback на устройствах без Composition (Sony Xperia 5 IV, Android 14): аппаратные SEGMENT_FREQUENT_TICK → TEXTURE_TICK / EFFECT_TICK с активным торможением.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab Panel 3: Tech Stack, Structure & Permissions -->
+      <div class="lab-panel" id="panel-arch" role="tabpanel" aria-labelledby="tab-arch" hidden>
+        <div class="arch-grid">
+          <div class="arch-card">
+            <h3 class="m3-card__title" data-i18n="arch.stackTitle">Технологический стек</h3>
+            <div class="table-wrap">
+              <table class="stack-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="arch.colLayer">Слой</th>
+                    <th data-i18n="arch.colTech">Технология</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td data-i18n="arch.lLang">Язык</td>
+                    <td>Kotlin <code>2.4.21</code> (JVM 17)</td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="arch.lUi">Интерфейс</td>
+                    <td>Jetpack Compose <code>2026.12.00</code>, Material 3 <code>1.5.0</code>, <code>graphics-shapes:1.0.1</code></td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="arch.lNet">Сеть</td>
+                    <td>OkHttp <code>5.5.1</code>, Gson <code>2.15.0</code></td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="arch.lAsync">Асинхронность</td>
+                    <td>Coroutines <code>1.11.0</code>, Lifecycle <code>2.11.1</code>, Activity Compose <code>1.13.0</code></td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="arch.lMedia">Медиа</td>
+                    <td>Coil <code>2.7.0</code> (<code>coil-compose</code>, <code>coil-gif</code>)</td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="arch.lCrypto">Криптография и хранение</td>
+                    <td>Bouncy Castle <code>1.79</code>, Security Crypto <code>1.1.0</code></td>
+                  </tr>
+                  <tr>
+                    <td data-i18n="arch.lTest">Тестирование</td>
+                    <td>JUnit <code>4.13.2</code>, <code>coroutines-test</code>, <code>mockwebserver</code></td>
+                  </tr>
+                  <tr>
+                    <td>Android SDK</td>
+                    <td><code>minSdk 26</code> · <code>targetSdk 37</code> · <code>compileSdk 37.1</code> · AGP <code>9.5.1</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="arch-card">
+            <h3 class="m3-card__title" data-i18n="arch.treeTitle">Модульная структура</h3>
+            <pre class="code-tree"><code>app/src/main/java/com/semyqofu/secuex/
+├── SecuexApp.kt           # Wiring &amp; notifications
+├── MainActivity.kt        # Edge-to-edge, SSO, deep links
+├── MainViewModel.kt       # UI state, folders, preferences
+├── matrix/
+│   ├── MatrixApiClient.kt # /_matrix/client/v3 API
+│   ├── MatrixRepository.kt# Sync loop, optimistic queue
+│   ├── MatrixSyncParser.kt# Incremental /sync JSON parser
+│   ├── SessionStorage.kt  # EncryptedSharedPreferences
+│   ├── DemoMatrixData.kt  # Local demo workspace
+│   └── e2ee/              # E2eeManager, OlmCrypto, CanonicalJson
+├── service/
+│   ├── MatrixSyncService.kt
+│   ├── SecuexNotificationHelper.kt
+│   ├── BootReceiver.kt
+│   └── NotificationActionReceiver.kt
+└── ui/
+    ├── SecuexRoot.kt      # Adaptive nav &amp; live RU/EN
+    ├── haptics/           # SecuexHaptics (LRA engine)
+    ├── theme/             # M3E presets &amp; tokens
+    ├── components/        # Expressive shapes &amp; media viewer
+    └── screens/           # Login, RoomList, Chat, Settings</code></pre>
+
+            <h4 class="arch-sub" data-i18n="arch.permsTitle">Разрешения Android</h4>
+            <div class="chip-row">
+              <span class="m3-chip"><code>INTERNET</code></span>
+              <span class="m3-chip"><code>ACCESS_NETWORK_STATE</code></span>
+              <span class="m3-chip"><code>POST_NOTIFICATIONS</code></span>
+              <span class="m3-chip"><code>FOREGROUND_SERVICE_REMOTE_MESSAGING</code></span>
+              <span class="m3-chip"><code>RECEIVE_BOOT_COMPLETED</code></span>
+              <span class="m3-chip"><code>REQUEST_IGNORE_BATTERY_OPTIMIZATIONS</code></span>
+              <span class="m3-chip"><code>VIBRATE</code></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download & Build Banner -->
+    <section class="section" id="download" aria-labelledby="download-title">
+      <div class="download-banner">
+        <div class="download-banner__info">
+          <span class="section__kicker section__kicker--on-container" data-i18n="dl.kicker">Скачать и собрать</span>
+          <h2 id="download-title" class="download-banner__title" data-i18n="dl.title">
+            Попробуйте Secuex на Android
+          </h2>
+          <p class="download-banner__text" data-i18n="dl.text">
+            Проверьте последний релиз на GitHub или соберите APK локально за одну команду. Для знакомства с интерфейсом не нужен даже аккаунт — встроен интерактивный Demo-режим.
+          </p>
+
+          <div class="download-banner__meta">
+            <span class="meta-pill">v0.1.0</span>
+            <span class="meta-pill">Android 8.0+ (API 26)</span>
+            <span class="meta-pill">Kotlin · Jetpack Compose</span>
+            <span class="meta-pill">MIT License</span>
+          </div>
+
+          <div class="download-banner__actions">
+            <a class="md-btn md-btn--filled md-btn--xl" href="https://github.com/semyqofu/secuex/releases/latest" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span data-i18n="dl.cta">Открыть релизы</span>
+            </a>
+
+            <button type="button" class="md-btn md-btn--surface md-btn--xl" id="copyBuildBtn">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span id="copyBuildLabel" data-i18n="dl.copyBtn">Копировать команду сборки</span>
+            </button>
+
+            <a class="md-btn md-btn--outlined md-btn--xl" href="https://github.com/semyqofu/secuex" target="_blank" rel="noopener noreferrer">
+              <span data-i18n="dl.repoBtn">Исходный код</span>
+            </a>
+          </div>
+        </div>
+
+        <ol class="install-steps" aria-label="Как собрать и запустить Secuex">
+          <li>
+            <span class="step-num">1</span>
+            <div>
+              <strong data-i18n="dl.step1Title">Клонируйте репозиторий</strong>
+              <p><code>git clone https://github.com/semyqofu/secuex.git</code></p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num">2</span>
+            <div>
+              <strong data-i18n="dl.step2Title">Запустите тесты и сборку</strong>
+              <p data-i18n="dl.step2Text">Выполните <code>./gradlew testDebugUnitTest assembleDebug</code> (нужен JDK 17+ и Android SDK API 37).</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num">3</span>
+            <div>
+              <strong data-i18n="dl.step3Title">Подключите сервер или Demo</strong>
+              <p data-i18n="dl.step3Text">Укажите свой Matrix homeserver (поддерживается <code>.well-known</code> и SSO) или откройте встроенный Demo-workspace.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <div class="site-footer__brand">
+        <img src="assets/favicon.svg" alt="" width="24" height="24">
+        <span>Secuex · Material 3 Expressive</span>
+      </div>
+      <div class="site-footer__links">
+        <a href="https://github.com/semyqofu/secuex" target="_blank" rel="noopener noreferrer" data-i18n="footer.repo">Репозиторий</a>
+        <a href="https://github.com/semyqofu/secuex/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="footer.releases">Релизы</a>
+        <a href="https://github.com/semyqofu/secuex/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footer.license">Лицензия MIT</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js?v=1"></script>
+</body>
+</html>

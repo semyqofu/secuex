@@ -1,0 +1,1094 @@
+(() => {
+  const ACCENTS = {
+    mint: { name: 'Matrix Mint', lightMeta: '#006B54', darkMeta: '#0E1512' },
+    indigo: { name: 'Electric Indigo', lightMeta: '#4F46E5', darkMeta: '#131319' },
+    coral: { name: 'Coral Pulse', lightMeta: '#B32843', darkMeta: '#191112' },
+    amber: { name: 'Amber Sun', lightMeta: '#8B5000', darkMeta: '#19120C' },
+  };
+  const ACCENT_ORDER = ['mint', 'indigo', 'coral', 'amber'];
+  const QUICK_REACTIONS = ['👍', '❤️', '🔥', '😂', '🎉', '👀'];
+
+  const I18N = {
+    ru: {
+      pageTitle: 'Secuex — Matrix-клиент в дизайне Material 3 Expressive',
+      'nav.about': 'О проекте',
+      'nav.features': 'Возможности',
+      'nav.lab': 'Интерактив',
+      'nav.download': 'Скачать',
+      'nav.cta': 'APK',
+      'hero.eyebrow': 'Material 3 Expressive · Android 8.0+ · v0.1.0',
+      'hero.title': 'Чистый Matrix-клиент с характером M3 Expressive',
+      'hero.subtitle':
+        '<strong>Secuex</strong> написан на чистом <strong>Kotlin</strong> без нативного Rust SDK: оптимистичная отправка сообщений, экспериментальный <strong>Olm / Megolm E2EE</strong>, постоянный фоновый онлайн, свои папки, мгновенная смена языка без моргания и настроенный <strong>LRA-виброотклик</strong>.',
+      'hero.download': 'Релизы на GitHub',
+      'hero.tryLab': 'Интерактивное демо',
+      'hero.github': 'GitHub',
+      'stats.engineLabel': 'Ядро',
+      'stats.e2eeLabel': 'Шифрование',
+      'stats.uiLabel': 'Дизайн',
+      'demo.statusTyping': 'Печатает… · E2EE',
+      'demo.statusOnline': '4 участн. · M3E',
+      'demo.statusPublic': '128 участн. · v3 sync',
+      'demo.syncLive': 'Онлайн',
+      'demo.placeholder': 'Сообщение…',
+      'demo.hint': 'Нажмите на сообщение для реакции или ответа · отправка оптимистичная',
+      'demo.replyBtn': 'Ответить',
+      'demo.sending': 'Отправляется…',
+      'demo.sent': 'Отправлено ✓',
+      'demo.you': 'Вы',
+      'accent.label': 'Палитра:',
+      'features.kicker': 'Возможности',
+      'features.title': 'Всё нужное для Matrix — без тяжеловесного Rust SDK',
+      'features.lead':
+        'Secuex спроектирован с акцентом на мгновенный отклик, нативный Material 3 Expressive и живые детали, которых не хватает обычным клиентам.',
+      'features.e2eeTitle': 'Чистый Kotlin E2EE: Olm и Megolm',
+      'features.e2eeText':
+        'Сквозное шифрование реализовано на Kotlin с помощью <strong>Bouncy Castle</strong> (<code>bcprov-jdk18on</code>) без нативных библиотек Rust SDK: сессии Olm/Megolm, зашифрованные вложения (AES-256-CTR), запросы и пересылка ключей между устройствами (<code>m.room_key_request</code> / <code>m.forwarded_room_key</code>), отпечаток Ed25519 и повторная публикация ключей в один тап.',
+      'features.e2eeWarn': 'Экспериментально · без аудита',
+      'features.chatTitle': 'Оптимистичная отправка и реакции',
+      'features.chatText':
+        'Сообщения сразу появляются в ленте, пока отправляются в фоне. Свайп для ответа, редактирование, удаление (redaction), индикаторы набора и прочтения, догрузка истории и свои быстрые реакции (до 8 эмодзи).',
+      'features.syncTitle': 'Всегда онлайн и уведомления',
+      'features.syncText':
+        'Фоновый <code>MatrixSyncService</code> (<code>remoteMessaging</code>, <code>START_STICKY</code>) с <code>NetworkCallback</code>, автозапуском после перезагрузки, <code>set_presence=online</code>, 3 каналами уведомлений, кнопкой «Прочитано» и расшифровкой превью E2EE.',
+      'features.customTitle': 'Папки, переименование и аватарки',
+      'features.customText':
+        'Настраивайте вкладки (Все, Непрочитанные, Личные, Комнаты, Приглашения), создавайте свои папки с иконками, задавайте локальные и глобальные названия (с авто-фолбэком при <code>403</code>) и локальные аватарки.',
+      'features.mediaTitle': 'Медиа, GIF и файлы',
+      'features.mediaText':
+        'Встроенные превью фото и анимированных GIF через <code>Coil</code>, просмотрщик медиа M3E с масштабированием и сохранение файлов в <code>Downloads/Secuex</code> с сохранением исходного формата.',
+      'features.hapticsTitle': 'Настроенный виброотклик (LRA Haptics)',
+      'features.hapticsText':
+        'Построен на HD-примитивах <code>VibrationEffect.Composition</code> (<code>LOW_TICK</code>, <code>TICK</code>, <code>CLICK</code>, <code>THUD</code>, <code>QUICK_RISE</code>) через <code>USAGE_TOUCH</code>. На устройствах без примитивов (например, <strong>Sony Xperia 5 IV</strong> на Android 14 с <code>mSupportedBraking=[]</code>) автоматически переходит на аппаратные <code>TEXTURE_TICK</code> / <code>EFFECT_TICK</code>, чтобы импульсы оставались сухими и чёткими. В настройках есть 3 уровня силы, тест эффектов и ползунок шага прокрутки <code>48–240 dp</code>.',
+      'features.hapticsChip3': '3 уровня силы',
+      'features.i18nTitle': 'RU / EN без моргания',
+      'features.i18nText':
+        'Переключение <strong>Система / English / Русский</strong> обновляет <code>LocalContext</code>, <code>LocalConfiguration</code> и <code>LocalResources</code> прямо на лету — без пересоздания <code>MainActivity</code>.',
+      'features.adaptiveTitle': 'Адаптивный M3E и Material You',
+      'features.adaptiveText':
+        'Динамические цвета, 4 встроенные палитры, органические формы (<code>Cookie4Sided</code>, <code>Cookie9Sided</code>, <code>Clover4Leaf</code>), плавающие шапка и композер, а также двухпанельный режим list-detail для планшетов и складных экранов.',
+      'features.authTitle': 'Discovery, SSO и Demo-режим',
+      'features.authText':
+        'Поиск сервера через <code>.well-known</code>, вход по паролю, регистрация (в том числе по токену), SSO-редирект (<code>secuex://auth</code>) и локальный Demo-режим без создания аккаунта.',
+      'lab.kicker': 'Интерактивный обзор',
+      'lab.title': 'Интерфейс, виброотклик и устройство проекта',
+      'lab.lead':
+        'Переключайте вкладки ниже, чтобы осмотреть макеты экранов, протестировать модель LRA-импульсов и изучить стек и структуру кода.',
+      'lab.tabScreens': 'Экраны M3E',
+      'lab.tabHaptics': 'LRA Haptics',
+      'lab.tabArch': 'Стек и код',
+      'mock.loginSub': 'Matrix · M3 Expressive',
+      'mock.signIn': 'Вход',
+      'mock.register': 'Регистрация',
+      'mock.signInBtn': 'Войти в Matrix',
+      'mock.ssoBtn': 'SSO / OIDC',
+      'mock.demoBtn': 'Демо-режим',
+      'mock.c0Title': 'Вход и .well-known',
+      'mock.c0Desc': 'Пароль, регистрация по токену, SSO (secuex://auth) и локальный Demo.',
+      'mock.search': 'Поиск комнат и людей…',
+      'mock.tabAll': 'Все',
+      'mock.tabUnread': 'Непрочит.',
+      'mock.tabWork': 'Работа',
+      'mock.typing': 'Печатает…',
+      'mock.inviteFrom': 'Приглашение от Leo',
+      'mock.c1Title': 'Чаты и свои папки',
+      'mock.c1Desc': 'Аватары Cookie9Sided/Clover4Leaf, фильтры, папки с иконками и карточки инвайтов.',
+      'mock.msg1': 'Spring-физика огонь!',
+      'mock.msg2': 'И свайп-ответ сразу inline',
+      'mock.compose': 'Сообщение…',
+      'mock.c2Title': 'Лента и меню реакций',
+      'mock.c2Desc': 'Плавающая шапка, группировка пузырей, вложения фото/файлов и до 8 своих эмодзи.',
+      'mock.settings': 'Настройки',
+      'mock.dynColor': 'Dynamic Color',
+      'mock.online': 'Всегда онлайн',
+      'mock.lang': 'Язык',
+      'mock.c3Title': 'Настройки и E2EE-ключи',
+      'mock.c3Desc': 'Material You, обход оптимизации батареи, LRA-отклик и отпечаток Ed25519.',
+      'haptics.title': 'Симулятор профилей SecuexHaptics.kt',
+      'haptics.desc':
+        'Выберите силу и нажмите на тип события — график покажет точный паттерн HD-примитивов (и задержку замедляющихся тиков прокрутки). На поддерживаемых Android-браузерах также сработает <code>navigator.vibrate</code>.',
+      'haptics.strengthLabel': 'Сила отклика (scale)',
+      'haptics.subtle': 'Мягкий · 0.60×',
+      'haptics.balanced': 'Средний · 0.82×',
+      'haptics.crisp': 'Чёткий · 1.00×',
+      'haptics.effectsLabel': 'Предпросмотр эффектов',
+      'haptics.tick': 'Тик',
+      'haptics.click': 'Клик',
+      'haptics.swipe': 'Свайп',
+      'haptics.reaction': 'Реакция',
+      'haptics.confirm': 'Двойной',
+      'haptics.scroll': 'Прокрутка',
+      'haptics.intervalLabel': 'Интервал тиков при пролистывании',
+      'haptics.noteDefault':
+        'Fallback на устройствах без Composition (Sony Xperia 5 IV, Android 14): аппаратные SEGMENT_FREQUENT_TICK → TEXTURE_TICK / EFFECT_TICK с активным торможением.',
+      'arch.stackTitle': 'Технологический стек',
+      'arch.colLayer': 'Слой',
+      'arch.colTech': 'Технология',
+      'arch.lLang': 'Язык',
+      'arch.lUi': 'Интерфейс',
+      'arch.lNet': 'Сеть',
+      'arch.lAsync': 'Асинхронность',
+      'arch.lMedia': 'Медиа',
+      'arch.lCrypto': 'Криптография и хранение',
+      'arch.lTest': 'Тестирование',
+      'arch.treeTitle': 'Модульная структура',
+      'arch.permsTitle': 'Разрешения Android',
+      'dl.kicker': 'Скачать и собрать',
+      'dl.title': 'Попробуйте Secuex на Android',
+      'dl.text':
+        'Проверьте последний релиз на GitHub или соберите APK локально за одну команду. Для знакомства с интерфейсом не нужен даже аккаунт — встроен интерактивный Demo-режим.',
+      'dl.cta': 'Открыть релизы',
+      'dl.copyBtn': 'Копировать команду сборки',
+      'dl.copied': 'Скопировано!',
+      'dl.repoBtn': 'Исходный код',
+      'dl.step1Title': 'Клонируйте репозиторий',
+      'dl.step2Title': 'Запустите тесты и сборку',
+      'dl.step2Text': 'Выполните <code>./gradlew testDebugUnitTest assembleDebug</code> (нужен JDK 17+ и Android SDK API 37).',
+      'dl.step3Title': 'Подключите сервер или Demo',
+      'dl.step3Text': 'Укажите свой Matrix homeserver (поддерживается <code>.well-known</code> и SSO) или откройте встроенный Demo-workspace.',
+      'footer.repo': 'Репозиторий',
+      'footer.releases': 'Релизы',
+      'footer.license': 'Лицензия MIT',
+    },
+    en: {
+      pageTitle: 'Secuex — Pure-Kotlin Matrix Client in Material 3 Expressive',
+      'nav.about': 'Overview',
+      'nav.features': 'Features',
+      'nav.lab': 'Interactive',
+      'nav.download': 'Download',
+      'nav.cta': 'APK',
+      'hero.eyebrow': 'Material 3 Expressive · Android 8.0+ · v0.1.0',
+      'hero.title': 'Pure-Kotlin Matrix client built in M3 Expressive',
+      'hero.subtitle':
+        '<strong>Secuex</strong> runs in pure <strong>Kotlin</strong> with zero native Rust SDK: optimistic messaging, experimental <strong>Olm / Megolm E2EE</strong>, persistent background sync, custom folders, flicker-free instant localization, and tuned <strong>LRA haptics</strong>.',
+      'hero.download': 'GitHub Releases',
+      'hero.tryLab': 'Interactive demo',
+      'hero.github': 'GitHub',
+      'stats.engineLabel': 'Engine',
+      'stats.e2eeLabel': 'Encryption',
+      'stats.uiLabel': 'Design',
+      'demo.statusTyping': 'Typing… · E2EE',
+      'demo.statusOnline': '4 members · M3E',
+      'demo.statusPublic': '128 members · v3 sync',
+      'demo.syncLive': 'Live',
+      'demo.placeholder': 'Message…',
+      'demo.hint': 'Tap any message to react or reply · sends optimistically',
+      'demo.replyBtn': 'Reply',
+      'demo.sending': 'Sending…',
+      'demo.sent': 'Sent ✓',
+      'demo.you': 'You',
+      'accent.label': 'Accent:',
+      'features.kicker': 'Features',
+      'features.title': 'Everything you need for Matrix — without a heavy Rust SDK',
+      'features.lead':
+        'Secuex focuses on snappy response, native Material 3 Expressive craft, and thoughtful daily-driver touches.',
+      'features.e2eeTitle': 'Pure-Kotlin E2EE: Olm & Megolm',
+      'features.e2eeText':
+        'End-to-end encryption built in Kotlin with <strong>Bouncy Castle</strong> (<code>bcprov-jdk18on</code>) — no native Rust SDK: Olm/Megolm sessions, encrypted attachments (AES-256-CTR), multi-device key requests (<code>m.room_key_request</code> / <code>m.forwarded_room_key</code>), Ed25519 fingerprint, and one-tap key re-upload.',
+      'features.e2eeWarn': 'Experimental · unaudited',
+      'features.chatTitle': 'Optimistic sending & reactions',
+      'features.chatText':
+        'Messages appear instantly while sending in the background. Swipe-to-reply, edit, redact/delete, read receipts, typing indicators, history pagination, and custom quick reactions (up to 8 emojis).',
+      'features.syncTitle': 'Always-online sync & notifications',
+      'features.syncText':
+        'Persistent <code>MatrixSyncService</code> (<code>remoteMessaging</code>, <code>START_STICKY</code>) with <code>NetworkCallback</code>, boot restart, <code>set_presence=online</code>, 3 notification channels, Mark read action, and decrypted E2EE previews.',
+      'features.customTitle': 'Folders, renaming & local avatars',
+      'features.customText':
+        'Toggle built-in tabs (All, Unread, People, Rooms, Invites), create custom folders with icons, rename rooms globally or locally (with auto-fallback on <code>403</code>), and override avatars locally.',
+      'features.mediaTitle': 'Media, GIFs & Downloads',
+      'features.mediaText':
+        'Inline photo & animated GIF previews via <code>Coil</code>, zoomable M3E media viewer, and file downloads saved to <code>Downloads/Secuex</code> with original format preserved.',
+      'features.hapticsTitle': 'Tuned LRA Haptics Engine',
+      'features.hapticsText':
+        'Built on <code>VibrationEffect.Composition</code> HD primitives (<code>LOW_TICK</code>, <code>TICK</code>, <code>CLICK</code>, <code>THUD</code>, <code>QUICK_RISE</code>) via <code>USAGE_TOUCH</code>. On devices without primitives (such as <strong>Sony Xperia 5 IV</strong> on Android 14 with <code>mSupportedBraking=[]</code>), automatically switches to hardware-baked <code>TEXTURE_TICK</code> / <code>EFFECT_TICK</code> so pulses stay crisp. Includes 3 strength presets, effect previews, and a <code>48–240 dp</code> scroll tick slider.',
+      'features.hapticsChip3': '3 strength presets',
+      'features.i18nTitle': 'Flicker-free RU / EN switching',
+      'features.i18nText':
+        'Switching <strong>System / English / Русский</strong> updates <code>LocalContext</code>, <code>LocalConfiguration</code>, and <code>LocalResources</code> in place without recreating <code>MainActivity</code>.',
+      'features.adaptiveTitle': 'Adaptive M3E & Material You',
+      'features.adaptiveText':
+        'Dynamic Color, 4 built-in accent presets, expressive shapes (<code>Cookie4Sided</code>, <code>Cookie9Sided</code>, <code>Clover4Leaf</code>), floating header & composer, and two-pane list-detail layout on tablets & foldables.',
+      'features.authTitle': 'Discovery, SSO & Demo mode',
+      'features.authText':
+        '<code>.well-known</code> homeserver lookup, password login, registration (including token-based), SSO redirect (<code>secuex://auth</code>), and a local Demo workspace with no account required.',
+      'lab.kicker': 'Interactive Tour',
+      'lab.title': 'UI previews, haptics feel & architecture',
+      'lab.lead':
+        'Switch tabs below to explore screen mockups, preview the LRA impulse timing model, and inspect the exact stack and module layout.',
+      'lab.tabScreens': 'M3E Screens',
+      'lab.tabHaptics': 'LRA Haptics',
+      'lab.tabArch': 'Stack & Code',
+      'mock.loginSub': 'Matrix · M3 Expressive',
+      'mock.signIn': 'Sign in',
+      'mock.register': 'Register',
+      'mock.signInBtn': 'Sign in to Matrix',
+      'mock.ssoBtn': 'SSO / OIDC',
+      'mock.demoBtn': 'Demo mode',
+      'mock.c0Title': 'Auth & .well-known',
+      'mock.c0Desc': 'Password, token registration, SSO (secuex://auth), and local Demo mode.',
+      'mock.search': 'Search rooms & people…',
+      'mock.tabAll': 'All',
+      'mock.tabUnread': 'Unread',
+      'mock.tabWork': 'Work',
+      'mock.typing': 'Typing…',
+      'mock.inviteFrom': 'Invited by Leo',
+      'mock.c1Title': 'Chats & custom folders',
+      'mock.c1Desc': 'Cookie9Sided/Clover4Leaf avatars, filters, custom folders, and invite cards.',
+      'mock.msg1': 'Spring physics feel so snappy!',
+      'mock.msg2': 'And inline swipe replies too',
+      'mock.compose': 'Message…',
+      'mock.c2Title': 'Timeline & reaction sheet',
+      'mock.c2Desc': 'Floating bar, grouped bubble radii, photo/file attachments, and up to 8 custom emojis.',
+      'mock.settings': 'Settings',
+      'mock.dynColor': 'Dynamic Color',
+      'mock.online': 'Always online',
+      'mock.lang': 'Language',
+      'mock.c3Title': 'Settings & E2EE keys',
+      'mock.c3Desc': 'Material You, battery exemption shortcut, LRA haptics, and Ed25519 fingerprint.',
+      'haptics.title': 'SecuexHaptics.kt Profile Simulator',
+      'haptics.desc':
+        'Pick a strength preset and trigger any cue — the scope plots exact HD primitive timing (and decelerating scroll ticks). On supported Android browsers it also invokes <code>navigator.vibrate</code>.',
+      'haptics.strengthLabel': 'Strength preset (scale)',
+      'haptics.subtle': 'Subtle · 0.60×',
+      'haptics.balanced': 'Balanced · 0.82×',
+      'haptics.crisp': 'Crisp · 1.00×',
+      'haptics.effectsLabel': 'Preview effects',
+      'haptics.tick': 'Tick',
+      'haptics.click': 'Click',
+      'haptics.swipe': 'Swipe',
+      'haptics.reaction': 'Reaction',
+      'haptics.confirm': 'Double',
+      'haptics.scroll': 'Scroll',
+      'haptics.intervalLabel': 'Scroll tick interval',
+      'haptics.noteDefault':
+        'Fallback on devices without Composition (Sony Xperia 5 IV, Android 14): hardware-baked SEGMENT_FREQUENT_TICK → TEXTURE_TICK / EFFECT_TICK with active braking.',
+      'arch.stackTitle': 'Tech Stack',
+      'arch.colLayer': 'Layer',
+      'arch.colTech': 'Technology',
+      'arch.lLang': 'Language',
+      'arch.lUi': 'UI',
+      'arch.lNet': 'Networking',
+      'arch.lAsync': 'Concurrency',
+      'arch.lMedia': 'Media',
+      'arch.lCrypto': 'Crypto & Storage',
+      'arch.lTest': 'Testing',
+      'arch.treeTitle': 'Project Structure',
+      'arch.permsTitle': 'Android Permissions',
+      'dl.kicker': 'Download & Build',
+      'dl.title': 'Try Secuex on Android',
+      'dl.text':
+        'Grab the latest release on GitHub or build the APK locally in a single command. You do not even need a Matrix account to explore — interactive Demo mode is built in.',
+      'dl.cta': 'Open releases',
+      'dl.copyBtn': 'Copy build command',
+      'dl.copied': 'Copied!',
+      'dl.repoBtn': 'Source code',
+      'dl.step1Title': 'Clone the repository',
+      'dl.step2Title': 'Run tests & build APK',
+      'dl.step2Text': 'Run <code>./gradlew testDebugUnitTest assembleDebug</code> (requires JDK 17+ and Android SDK API 37).',
+      'dl.step3Title': 'Connect your server or Demo',
+      'dl.step3Text': 'Enter your Matrix homeserver (<code>.well-known</code> and SSO supported) or launch the built-in Demo workspace.',
+      'footer.repo': 'Repository',
+      'footer.releases': 'Releases',
+      'footer.license': 'MIT License',
+    },
+  };
+
+  const RICH_KEYS = new Set([
+    'hero.subtitle',
+    'features.e2eeText',
+    'features.syncText',
+    'features.customText',
+    'features.mediaText',
+    'features.hapticsText',
+    'features.i18nText',
+    'features.adaptiveText',
+    'features.authText',
+    'haptics.desc',
+    'dl.step2Text',
+    'dl.step3Text',
+  ]);
+
+  const DEMO_ROOMS = {
+    alice: {
+      name: 'Alice',
+      initial: 'A',
+      avatarClass: 'm3-avatar--cookie',
+      encrypted: true,
+      statusKey: 'demo.statusTyping',
+      messages: {
+        ru: [
+          {
+            id: 'a1',
+            in: true,
+            sender: 'Alice',
+            text: 'Привет! Уже пробовал сборку Secuex в Material 3 Expressive?',
+            reactions: [],
+          },
+          {
+            id: 'a2',
+            in: false,
+            sender: 'Вы',
+            text: 'Только что запустил — пружинная физика и морфинг форм ощущаются очень живо.',
+            reactions: [
+              { emoji: '🔥', count: 1, mine: false },
+              { emoji: '❤️', count: 1, mine: true },
+            ],
+          },
+          {
+            id: 'a3',
+            in: true,
+            sender: 'Alice',
+            text: 'А ещё ответы и быстрые реакции работают прямо inline ✨',
+            replyTo: { sender: 'Вы', text: 'пружинная физика и морфинг форм…' },
+            reactions: [],
+          },
+        ],
+        en: [
+          {
+            id: 'a1',
+            in: true,
+            sender: 'Alice',
+            text: 'Hey! Have you tried the new Material 3 Expressive build of Secuex?',
+            reactions: [],
+          },
+          {
+            id: 'a2',
+            in: false,
+            sender: 'You',
+            text: 'Just launched it — spring physics and morphing shapes feel super snappy.',
+            reactions: [
+              { emoji: '🔥', count: 1, mine: false },
+              { emoji: '❤️', count: 1, mine: true },
+            ],
+          },
+          {
+            id: 'a3',
+            in: true,
+            sender: 'Alice',
+            text: 'Also inline replies and reactions work right inside the bubble ✨',
+            replyTo: { sender: 'You', text: 'spring physics and morphing shapes…' },
+            reactions: [],
+          },
+        ],
+      },
+    },
+    design: {
+      name: 'Secuex M3E Design',
+      initial: 'S',
+      avatarClass: 'm3-avatar--clover',
+      encrypted: false,
+      statusKey: 'demo.statusOnline',
+      messages: {
+        ru: [
+          {
+            id: 'd1',
+            in: true,
+            sender: 'Leo',
+            text: 'Залил новые токены пузырей: 22dp внешний радиус, 6dp сгруппированный внутренний.',
+            reactions: [],
+          },
+          {
+            id: 'd2',
+            in: true,
+            grouped: true,
+            sender: 'Sara',
+            text: 'А аватары MaterialShapes + волнистый индикатор синхронизации сразу узнаются!',
+            reactions: [
+              { emoji: '👍', count: 3, mine: true },
+              { emoji: '🎨', count: 2, mine: false },
+            ],
+          },
+          {
+            id: 'd3',
+            in: false,
+            sender: 'Вы',
+            text: 'Переключите палитру ниже — вся тема и чат обновятся на лету.',
+            reactions: [],
+          },
+        ],
+        en: [
+          {
+            id: 'd1',
+            in: true,
+            sender: 'Leo',
+            text: 'Uploaded new M3E tokens: 22dp outer bubble radius, 6dp grouped inner radius.',
+            reactions: [],
+          },
+          {
+            id: 'd2',
+            in: true,
+            grouped: true,
+            sender: 'Sara',
+            text: 'And MaterialShapes avatars + wavy sync indicator look unmistakable!',
+            reactions: [
+              { emoji: '👍', count: 3, mine: true },
+              { emoji: '🎨', count: 2, mine: false },
+            ],
+          },
+          {
+            id: 'd3',
+            in: false,
+            sender: 'You',
+            text: 'Try the accent swatches below — the whole site & chat re-theme live.',
+            reactions: [],
+          },
+        ],
+      },
+    },
+    hq: {
+      name: 'Matrix HQ',
+      initial: '#',
+      avatarClass: 'm3-avatar--squircle',
+      encrypted: false,
+      statusKey: 'demo.statusPublic',
+      messages: {
+        ru: [
+          {
+            id: 'h1',
+            in: true,
+            sender: 'Sara',
+            text: 'Добро пожаловать в Matrix HQ! Активен чистый Kotlin /v3/sync.',
+            reactions: [{ emoji: '🎉', count: 2, mine: false }],
+          },
+          {
+            id: 'h2',
+            in: true,
+            grouped: true,
+            sender: 'Leo',
+            text: 'Фоновый сервис держит онлайн и переподключается сразу при появлении сети.',
+            reactions: [],
+          },
+        ],
+        en: [
+          {
+            id: 'h1',
+            in: true,
+            sender: 'Sara',
+            text: 'Welcome to Matrix HQ! Pure-Kotlin Client-Server v3 sync is active.',
+            reactions: [{ emoji: '🎉', count: 2, mine: false }],
+          },
+          {
+            id: 'h2',
+            in: true,
+            grouped: true,
+            sender: 'Leo',
+            text: 'Background service keeps presence online and reconnects as soon as network returns.',
+            reactions: [],
+          },
+        ],
+      },
+    },
+  };
+
+  // Clone user-added messages separately so language switch doesn't lose them
+  const roomState = {};
+  function getMessages(roomId) {
+    if (!roomState[roomId]) {
+      roomState[roomId] = { ru: structuredClone(DEMO_ROOMS[roomId].messages.ru), en: structuredClone(DEMO_ROOMS[roomId].messages.en) };
+    }
+    return roomState[roomId][currentLang];
+  }
+
+  const darkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  let currentLang = 'ru';
+  let currentRoom = 'alice';
+  let selectedMsgId = null;
+  let replyDraft = null;
+  let currentHapticKey = 'scroll';
+  let currentStrengthScale = 0.82;
+  let hapticStepDp = 96;
+  let hapticAnimId = null;
+
+  // DOM refs
+  const langToggle = document.getElementById('langToggle');
+  const langLabel = document.getElementById('langLabel');
+  const themeToggle = document.getElementById('themeToggle');
+  const accentCycleBtn = document.getElementById('accentCycleBtn');
+  const accentNameEl = document.getElementById('accentName');
+  const metaThemeColor = document.getElementById('metaThemeColor');
+
+  const demoAvatar = document.getElementById('demoAvatar');
+  const demoAvatarText = document.getElementById('demoAvatarText');
+  const demoRoomName = document.getElementById('demoRoomName');
+  const demoRoomStatus = document.getElementById('demoRoomStatus');
+  const demoTimeline = document.getElementById('demoTimeline');
+  const reactionPicker = document.getElementById('reactionPicker');
+  const demoReplyBar = document.getElementById('demoReplyBar');
+  const demoReplySender = document.getElementById('demoReplySender');
+  const demoReplyText = document.getElementById('demoReplyText');
+  const demoReplyCancel = document.getElementById('demoReplyCancel');
+  const demoComposer = document.getElementById('demoComposer');
+  const demoInput = document.getElementById('demoInput');
+
+  const hapticCanvas = document.getElementById('hapticCanvas');
+  const hapticScopeTitle = document.getElementById('hapticScopeTitle');
+  const hapticScopeMeta = document.getElementById('hapticScopeMeta');
+  const hapticStepSlider = document.getElementById('hapticStepSlider');
+  const hapticStepValue = document.getElementById('hapticStepValue');
+
+  const copyBuildBtn = document.getElementById('copyBuildBtn');
+  const copyBuildLabel = document.getElementById('copyBuildLabel');
+
+  function getActiveTheme() {
+    const explicit = document.documentElement.getAttribute('data-theme');
+    if (explicit === 'dark' || explicit === 'light') return explicit;
+    return darkMediaQuery.matches ? 'dark' : 'light';
+  }
+
+  function getActiveAccent() {
+    const acc = document.documentElement.getAttribute('data-accent');
+    return ACCENTS[acc] ? acc : 'mint';
+  }
+
+  function updateMetaThemeColor() {
+    const accent = ACCENTS[getActiveAccent()];
+    metaThemeColor.setAttribute('content', getActiveTheme() === 'dark' ? accent.darkMeta : accent.lightMeta);
+  }
+
+  function applyAccent(accentKey) {
+    const key = ACCENTS[accentKey] ? accentKey : 'mint';
+    document.documentElement.setAttribute('data-accent', key);
+    if (accentNameEl) accentNameEl.textContent = ACCENTS[key].name;
+    document.querySelectorAll('[data-accent-pick]').forEach((btn) => {
+      const isMatch = btn.getAttribute('data-accent-pick') === key;
+      btn.classList.toggle('is-active', isMatch);
+      btn.setAttribute('aria-pressed', String(isMatch));
+    });
+    try {
+      localStorage.setItem('secuex-accent', key);
+    } catch (_) {
+      // ignore
+    }
+    updateMetaThemeColor();
+    drawHapticScope(currentHapticKey, 1);
+  }
+
+  function applyLanguage(lang) {
+    currentLang = lang;
+    document.documentElement.lang = lang;
+    const dict = I18N[lang];
+    document.title = dict.pageTitle;
+    langLabel.textContent = lang === 'ru' ? 'EN' : 'RU';
+
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      if (dict[key] === undefined) return;
+      if (RICH_KEYS.has(key)) {
+        el.innerHTML = dict[key];
+      } else {
+        el.textContent = dict[key];
+      }
+    });
+
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+      const key = el.getAttribute('data-i18n-placeholder');
+      if (dict[key] !== undefined) el.setAttribute('placeholder', dict[key]);
+    });
+
+    selectedMsgId = null;
+    reactionPicker.hidden = true;
+    renderRoom();
+  }
+
+  // ---- Interactive Phone Demo ----
+  function renderRoomHeader() {
+    const room = DEMO_ROOMS[currentRoom];
+    demoAvatar.className = `m3-avatar ${room.avatarClass}`;
+    demoAvatarText.textContent = room.initial;
+    const lock = demoAvatar.querySelector('.m3-avatar__lock');
+    if (lock) lock.hidden = !room.encrypted;
+    demoRoomName.textContent = room.name;
+
+    const statusSpan = demoRoomStatus.querySelector('[data-i18n]');
+    if (statusSpan) {
+      statusSpan.setAttribute('data-i18n', room.statusKey);
+      statusSpan.textContent = I18N[currentLang][room.statusKey];
+    }
+  }
+
+  function toggleReaction(msgId, emoji) {
+    const msgs = getMessages(currentRoom);
+    const target = msgs.find((m) => m.id === msgId);
+    if (!target) return;
+    const existing = target.reactions.find((r) => r.emoji === emoji);
+    if (existing) {
+      if (existing.mine) {
+        existing.count -= 1;
+        existing.mine = false;
+        if (existing.count <= 0) {
+          target.reactions = target.reactions.filter((r) => r.emoji !== emoji);
+        }
+      } else {
+        existing.count += 1;
+        existing.mine = true;
+      }
+    } else {
+      target.reactions.push({ emoji, count: 1, mine: true });
+    }
+    reactionPicker.hidden = true;
+    selectedMsgId = null;
+    renderTimeline();
+  }
+
+  function openPickerFor(msgId) {
+    if (selectedMsgId === msgId && !reactionPicker.hidden) {
+      reactionPicker.hidden = true;
+      selectedMsgId = null;
+      return;
+    }
+    selectedMsgId = msgId;
+    reactionPicker.innerHTML = '';
+    QUICK_REACTIONS.forEach((emoji) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rx-pick-btn';
+      btn.textContent = emoji;
+      btn.setAttribute('aria-label', emoji);
+      btn.addEventListener('click', () => toggleReaction(msgId, emoji));
+      reactionPicker.appendChild(btn);
+    });
+    const replyBtn = document.createElement('button');
+    replyBtn.type = 'button';
+    replyBtn.className = 'rx-pick-btn rx-pick-btn--reply';
+    replyBtn.textContent = I18N[currentLang]['demo.replyBtn'];
+    replyBtn.addEventListener('click', () => {
+      const msg = getMessages(currentRoom).find((m) => m.id === msgId);
+      if (msg) {
+        replyDraft = { sender: msg.sender, text: msg.text.slice(0, 48) };
+        demoReplySender.textContent = replyDraft.sender;
+        demoReplyText.textContent = replyDraft.text;
+        demoReplyBar.hidden = false;
+        demoInput.focus();
+      }
+      reactionPicker.hidden = true;
+      selectedMsgId = null;
+    });
+    reactionPicker.appendChild(replyBtn);
+    reactionPicker.hidden = false;
+  }
+
+  function renderTimeline() {
+    const msgs = getMessages(currentRoom);
+    demoTimeline.innerHTML = '';
+    msgs.forEach((m) => {
+      const wrap = document.createElement('div');
+      wrap.className = `msg-wrap ${m.in ? 'msg-wrap--in' : 'msg-wrap--out'}${m.grouped ? ' is-grouped' : ''}`;
+
+      if (m.in && !m.grouped && currentRoom !== 'alice') {
+        const sender = document.createElement('span');
+        sender.className = 'msg-sender';
+        sender.textContent = m.sender;
+        wrap.appendChild(sender);
+      }
+
+      const bubble = document.createElement('button');
+      bubble.type = 'button';
+      bubble.className = 'msg-bubble';
+      bubble.addEventListener('click', () => openPickerFor(m.id));
+
+      if (m.replyTo) {
+        const quote = document.createElement('span');
+        quote.className = 'msg-reply-quote';
+        quote.textContent = `${m.replyTo.sender}: ${m.replyTo.text}`;
+        bubble.appendChild(quote);
+      }
+
+      const body = document.createElement('span');
+      body.textContent = m.text;
+      bubble.appendChild(body);
+      wrap.appendChild(bubble);
+
+      if (m.reactions.length > 0) {
+        const rxRow = document.createElement('div');
+        rxRow.className = 'msg-reactions';
+        m.reactions.forEach((rx) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = `rx-chip${rx.mine ? ' is-mine' : ''}`;
+          chip.textContent = `${rx.emoji} ${rx.count}`;
+          chip.addEventListener('click', () => toggleReaction(m.id, rx.emoji));
+          rxRow.appendChild(chip);
+        });
+        wrap.appendChild(rxRow);
+      }
+
+      if (m.status) {
+        const meta = document.createElement('span');
+        meta.className = 'msg-meta';
+        meta.textContent = I18N[currentLang][m.status === 'sending' ? 'demo.sending' : 'demo.sent'];
+        wrap.appendChild(meta);
+      }
+
+      demoTimeline.appendChild(wrap);
+    });
+    demoTimeline.scrollTop = demoTimeline.scrollHeight;
+  }
+
+  function renderRoom() {
+    renderRoomHeader();
+    renderTimeline();
+  }
+
+  document.querySelectorAll('.room-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      const next = pill.getAttribute('data-room');
+      if (!next || !DEMO_ROOMS[next]) return;
+      currentRoom = next;
+      selectedMsgId = null;
+      reactionPicker.hidden = true;
+      document.querySelectorAll('.room-pill').forEach((p) => {
+        const active = p === pill;
+        p.classList.toggle('is-active', active);
+        p.setAttribute('aria-selected', String(active));
+      });
+      renderRoom();
+    });
+  });
+
+  demoReplyCancel.addEventListener('click', () => {
+    replyDraft = null;
+    demoReplyBar.hidden = true;
+  });
+
+  demoComposer.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = demoInput.value.trim();
+    if (!text) return;
+    const msgs = getMessages(currentRoom);
+    const id = `local-${Date.now()}`;
+    const entry = {
+      id,
+      in: false,
+      sender: I18N[currentLang]['demo.you'],
+      text,
+      replyTo: replyDraft ? { ...replyDraft } : null,
+      reactions: [],
+      status: 'sending',
+    };
+    msgs.push(entry);
+    demoInput.value = '';
+    replyDraft = null;
+    demoReplyBar.hidden = true;
+    renderTimeline();
+
+    window.setTimeout(() => {
+      entry.status = 'sent';
+      renderTimeline();
+    }, 650);
+  });
+
+  // ---- Interactive Lab Tabs ----
+  const labTabs = Array.from(document.querySelectorAll('.lab-tab'));
+  function activateTab(tab) {
+    const target = tab.getAttribute('data-tab');
+    labTabs.forEach((t) => {
+      const isActive = t === tab;
+      t.classList.toggle('is-active', isActive);
+      t.setAttribute('aria-selected', String(isActive));
+      const panel = document.getElementById(t.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !isActive;
+    });
+    if (target === 'haptics') {
+      drawHapticScope(currentHapticKey, 1);
+    }
+  }
+
+  labTabs.forEach((tab, idx) => {
+    tab.addEventListener('click', () => activateTab(tab));
+    tab.addEventListener('keydown', (e) => {
+      let nextIdx = null;
+      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % labTabs.length;
+      if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + labTabs.length) % labTabs.length;
+      if (e.key === 'Home') nextIdx = 0;
+      if (e.key === 'End') nextIdx = labTabs.length - 1;
+      if (nextIdx !== null) {
+        e.preventDefault();
+        labTabs[nextIdx].focus();
+        activateTab(labTabs[nextIdx]);
+      }
+    });
+  });
+
+  // ---- LRA Haptics Scope Visualizer (matches SecuexHaptics.kt) ----
+  const HAPTIC_PROFILES = {
+    tick: {
+      fn: 'tick()',
+      meta: 'PRIMITIVE_LOW_TICK',
+      duration: 140,
+      pulses: [{ t: 20, amp: 0.68, w: 18, label: 'LOW_TICK' }],
+      vibrate: [12],
+    },
+    click: {
+      fn: 'click()',
+      meta: 'PRIMITIVE_CLICK',
+      duration: 160,
+      pulses: [{ t: 24, amp: 0.72, w: 22, label: 'CLICK' }],
+      vibrate: [18],
+    },
+    swipe: {
+      fn: 'swipeLatch()',
+      meta: 'THUD + TICK (+10ms)',
+      duration: 200,
+      pulses: [
+        { t: 22, amp: 0.58, w: 24, label: 'THUD' },
+        { t: 56, amp: 0.80, w: 16, label: 'TICK' },
+      ],
+      vibrate: [18, 12, 10],
+    },
+    reaction: {
+      fn: 'reaction()',
+      meta: 'TICK + CLICK (+32ms)',
+      duration: 220,
+      pulses: [
+        { t: 22, amp: 0.52, w: 16, label: 'TICK' },
+        { t: 70, amp: 0.64, w: 20, label: 'CLICK' },
+      ],
+      vibrate: [12, 24, 14],
+    },
+    confirm: {
+      fn: 'confirm()',
+      meta: 'CLICK × 2 (+48ms)',
+      duration: 240,
+      pulses: [
+        { t: 22, amp: 0.58, w: 20, label: 'CLICK' },
+        { t: 90, amp: 0.86, w: 24, label: 'CLICK' },
+      ],
+      vibrate: [16, 36, 20],
+    },
+    scroll: {
+      fn: 'scrollDecelPreview()',
+      meta: 'PRIMITIVE_LOW_TICK × 5',
+      duration: 720,
+      pulses: [
+        { t: 20, amp: 0.70, w: 18, label: '0ms' },
+        { t: 104, amp: 0.58, w: 17, label: '+72' },
+        { t: 226, amp: 0.46, w: 16, label: '+108' },
+        { t: 406, amp: 0.34, w: 15, label: '+160' },
+        { t: 646, amp: 0.24, w: 14, label: '+230' },
+      ],
+      vibrate: [10, 72, 9, 108, 8, 160, 7],
+    },
+  };
+
+  function getScaledScrollPulses() {
+    const ratio = hapticStepDp / 96;
+    const base = [0, 72, 180, 340, 570];
+    const amps = [0.70, 0.58, 0.46, 0.34, 0.24];
+    const maxT = Math.max(480, 20 + base[4] * ratio + 80);
+    return {
+      duration: maxT,
+      pulses: base.map((t, i) => ({
+        t: 24 + t * ratio,
+        amp: amps[i],
+        w: 18 - i,
+        label: i === 0 ? '0ms' : `+${Math.round((base[i] - base[i - 1]) * ratio)}`,
+      })),
+    };
+  }
+
+  function drawHapticScope(key, progress = 1) {
+    if (!hapticCanvas) return;
+    const ctx = hapticCanvas.getContext('2d');
+    const w = hapticCanvas.width;
+    const h = hapticCanvas.height;
+    const cs = getComputedStyle(document.documentElement);
+    const primary = cs.getPropertyValue('--md-sys-color-primary').trim() || '#006b54';
+    const primaryContainer = cs.getPropertyValue('--md-sys-color-primary-container').trim() || '#8ef7d4';
+    const muted = cs.getPropertyValue('--md-sys-color-on-surface-variant').trim() || '#4f5a55';
+    const outline = cs.getPropertyValue('--md-sys-color-outline-variant').trim() || '#bfc9c3';
+
+    const profile = HAPTIC_PROFILES[key] || HAPTIC_PROFILES.scroll;
+    const data = key === 'scroll' ? getScaledScrollPulses() : profile;
+
+    hapticScopeTitle.textContent = profile.fn;
+    hapticScopeMeta.textContent = key === 'scroll' ? `${profile.meta} · ${hapticStepDp} dp` : `${profile.meta} · ${Math.round(currentStrengthScale * 100)}%`;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Subtle baseline & grid lines
+    const midY = h * 0.62;
+    ctx.strokeStyle = outline;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 1;
+    for (let y = 36; y < h - 24; y += 36) {
+      ctx.beginPath();
+      ctx.moveTo(16, y);
+      ctx.lineTo(w - 16, y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(16, midY);
+    ctx.lineTo(w - 16, midY);
+    ctx.stroke();
+
+    const plotW = w - 48;
+    const playX = 24 + plotW * progress;
+
+    // Draw each actively-braked LRA envelope pulse
+    data.pulses.forEach((p) => {
+      const cx = 24 + (p.t / data.duration) * plotW;
+      const amp = Math.min(1, p.amp * currentStrengthScale);
+      const peakH = amp * 82;
+      const active = cx <= playX + 8;
+
+      if (active) {
+        // Soft glow fill
+        ctx.fillStyle = primaryContainer;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.roundRect(cx - p.w * 0.6, midY - peakH, p.w * 1.2, peakH + 6, 8);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Crisp damped oscillation waveform
+        ctx.strokeStyle = primary;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        const half = p.w * 0.9;
+        for (let dx = -half; dx <= half; dx += 1) {
+          const norm = dx / half;
+          const env = Math.exp(-norm * norm * 3.8);
+          const wave = Math.cos(norm * Math.PI * 2.5) * env * peakH;
+          const px = cx + dx;
+          const py = midY - Math.abs(wave) * 0.85 - wave * 0.25;
+          if (dx === -half) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Peak cap dot
+        ctx.fillStyle = primary;
+        ctx.beginPath();
+        ctx.arc(cx, midY - peakH + 2, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Label
+      ctx.fillStyle = muted;
+      ctx.font = '600 11px Roboto Flex, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.label, cx, h - 14);
+    });
+
+    // Sweep cursor while animating
+    if (progress < 1) {
+      ctx.strokeStyle = primary;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(playX, 18);
+      ctx.lineTo(playX, h - 30);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function triggerHapticPreview(key) {
+    currentHapticKey = key;
+    if (hapticAnimId) cancelAnimationFrame(hapticAnimId);
+    const profile = HAPTIC_PROFILES[key] || HAPTIC_PROFILES.scroll;
+    const data = key === 'scroll' ? getScaledScrollPulses() : profile;
+
+    if (typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(profile.vibrate.map((ms) => Math.max(4, Math.round(ms * currentStrengthScale))));
+      } catch (_) {
+        // ignore vibration permission errors
+      }
+    }
+
+    const start = performance.now();
+    const totalMs = Math.max(260, Math.min(900, data.duration));
+    const step = (now) => {
+      const progress = Math.min(1, (now - start) / totalMs);
+      drawHapticScope(key, progress);
+      if (progress < 1) {
+        hapticAnimId = requestAnimationFrame(step);
+      }
+    };
+    hapticAnimId = requestAnimationFrame(step);
+  }
+
+  document.querySelectorAll('[data-strength]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentStrengthScale = Number(btn.getAttribute('data-scale')) || 0.82;
+      document.querySelectorAll('[data-strength]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      triggerHapticPreview(currentHapticKey);
+    });
+  });
+
+  document.querySelectorAll('[data-haptic]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      triggerHapticPreview(btn.getAttribute('data-haptic'));
+    });
+  });
+
+  if (hapticStepSlider) {
+    hapticStepSlider.addEventListener('input', () => {
+      hapticStepDp = Number(hapticStepSlider.value);
+      hapticStepValue.textContent = `${hapticStepDp} dp`;
+      currentHapticKey = 'scroll';
+      drawHapticScope('scroll', 1);
+    });
+  }
+
+  // ---- Top Bar Controls ----
+  langToggle.addEventListener('click', () => {
+    applyLanguage(currentLang === 'ru' ? 'en' : 'ru');
+  });
+
+  themeToggle.addEventListener('click', () => {
+    const nextTheme = getActiveTheme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', nextTheme);
+    try {
+      localStorage.setItem('secuex-theme', nextTheme);
+    } catch (_) {
+      // ignore
+    }
+    updateMetaThemeColor();
+    drawHapticScope(currentHapticKey, 1);
+  });
+
+  accentCycleBtn.addEventListener('click', () => {
+    const idx = ACCENT_ORDER.indexOf(getActiveAccent());
+    applyAccent(ACCENT_ORDER[(idx + 1) % ACCENT_ORDER.length]);
+  });
+
+  document.querySelectorAll('[data-accent-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyAccent(btn.getAttribute('data-accent-pick'));
+    });
+  });
+
+  darkMediaQuery.addEventListener('change', () => {
+    if (!document.documentElement.getAttribute('data-theme')) {
+      updateMetaThemeColor();
+      drawHapticScope(currentHapticKey, 1);
+    }
+  });
+
+  // ---- Copy Build Command ----
+  if (copyBuildBtn) {
+    const BUILD_CMD = 'git clone https://github.com/semyqofu/secuex.git && cd secuex && ./gradlew testDebugUnitTest assembleDebug';
+    copyBuildBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(BUILD_CMD);
+        copyBuildLabel.textContent = I18N[currentLang]['dl.copied'];
+        window.setTimeout(() => {
+          copyBuildLabel.textContent = I18N[currentLang]['dl.copyBtn'];
+        }, 1800);
+      } catch (_) {
+        // Fallback prompt-free selection ignored
+      }
+    });
+  }
+
+  // ---- Init ----
+  applyAccent(getActiveAccent());
+  renderRoom();
+  drawHapticScope('scroll', 1);
+})();
