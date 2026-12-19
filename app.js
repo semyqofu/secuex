@@ -77,33 +77,14 @@
       'lab.tabScreens': 'Экраны M3E',
       'lab.tabHaptics': 'LRA Haptics',
       'lab.tabArch': 'Стек и код',
-      'mock.loginSub': 'Matrix · M3 Expressive',
-      'mock.signIn': 'Вход',
-      'mock.register': 'Регистрация',
-      'mock.signInBtn': 'Войти в Matrix',
-      'mock.ssoBtn': 'SSO / OIDC',
-      'mock.demoBtn': 'Демо-режим',
-      'mock.c0Title': 'Вход и .well-known',
-      'mock.c0Desc': 'Пароль, регистрация по токену, SSO (secuex://auth) и локальный Demo.',
-      'mock.search': 'Поиск комнат и людей…',
-      'mock.tabAll': 'Все',
-      'mock.tabUnread': 'Непрочит.',
-      'mock.tabWork': 'Работа',
-      'mock.typing': 'Печатает…',
-      'mock.inviteFrom': 'Приглашение от Leo',
-      'mock.c1Title': 'Чаты и свои папки',
-      'mock.c1Desc': 'Аватары Cookie9Sided/Clover4Leaf, фильтры, папки с иконками и карточки инвайтов.',
-      'mock.msg1': 'Spring-физика огонь!',
-      'mock.msg2': 'И свайп-ответ сразу inline',
-      'mock.compose': 'Сообщение…',
-      'mock.c2Title': 'Лента и меню реакций',
-      'mock.c2Desc': 'Плавающая шапка, группировка пузырей, вложения фото/файлов и до 8 своих эмодзи.',
-      'mock.settings': 'Настройки',
-      'mock.dynColor': 'Dynamic Color',
-      'mock.online': 'Всегда онлайн',
-      'mock.lang': 'Язык',
-      'mock.c3Title': 'Настройки и E2EE-ключи',
-      'mock.c3Desc': 'Material You, обход оптимизации батареи, LRA-отклик и отпечаток Ed25519.',
+      'shots.lead':
+        'Нажмите на любой экран, чтобы открыть его в полном размере. Скриншоты автоматически переключаются между светлой и тёмной темой сайта.',
+      'shots.s0Title': 'Чаты, поиск и вкладки',
+      'shots.s0Desc': 'Плавающий поиск со статусом «Онлайн», аватары MaterialShapes, чипы категорий и extended FAB «Новый чат».',
+      'shots.s1Title': 'Переписка и E2EE',
+      'shots.s1Desc': 'Плавающая шапка с шифрованием, догрузка ранних сообщений, группировка пузырей и композер с органической кнопкой вложений.',
+      'shots.s2Title': 'Новый чат и переключатель E2EE',
+      'shots.s2Desc': 'Bottom sheet для личного чата, создания или входа в комнату с тумблером сквозного шифрования (Olm / Megolm).',
       'haptics.title': 'Симулятор профилей SecuexHaptics.kt',
       'haptics.desc':
         'Выберите силу и нажмите на тип события — график покажет точный паттерн HD-примитивов (и задержку замедляющихся тиков прокрутки). На поддерживаемых Android-браузерах также сработает <code>navigator.vibrate</code>.',
@@ -137,7 +118,7 @@
       'dl.title': 'Попробуйте Secuex на Android',
       'dl.text':
         'Проверьте последний релиз на GitHub или соберите APK локально за одну команду. Для знакомства с интерфейсом не нужен даже аккаунт — встроен интерактивный Demo-режим.',
-      'dl.cta': 'Открыть релизы',
+      'dl.cta': 'Скачать app-release.apk',
       'dl.copyBtn': 'Копировать команду сборки',
       'dl.copied': 'Скопировано!',
       'dl.repoBtn': 'Исходный код',
@@ -218,33 +199,14 @@
       'lab.tabScreens': 'M3E Screens',
       'lab.tabHaptics': 'LRA Haptics',
       'lab.tabArch': 'Stack & Code',
-      'mock.loginSub': 'Matrix · M3 Expressive',
-      'mock.signIn': 'Sign in',
-      'mock.register': 'Register',
-      'mock.signInBtn': 'Sign in to Matrix',
-      'mock.ssoBtn': 'SSO / OIDC',
-      'mock.demoBtn': 'Demo mode',
-      'mock.c0Title': 'Auth & .well-known',
-      'mock.c0Desc': 'Password, token registration, SSO (secuex://auth), and local Demo mode.',
-      'mock.search': 'Search rooms & people…',
-      'mock.tabAll': 'All',
-      'mock.tabUnread': 'Unread',
-      'mock.tabWork': 'Work',
-      'mock.typing': 'Typing…',
-      'mock.inviteFrom': 'Invited by Leo',
-      'mock.c1Title': 'Chats & custom folders',
-      'mock.c1Desc': 'Cookie9Sided/Clover4Leaf avatars, filters, custom folders, and invite cards.',
-      'mock.msg1': 'Spring physics feel so snappy!',
-      'mock.msg2': 'And inline swipe replies too',
-      'mock.compose': 'Message…',
-      'mock.c2Title': 'Timeline & reaction sheet',
-      'mock.c2Desc': 'Floating bar, grouped bubble radii, photo/file attachments, and up to 8 custom emojis.',
-      'mock.settings': 'Settings',
-      'mock.dynColor': 'Dynamic Color',
-      'mock.online': 'Always online',
-      'mock.lang': 'Language',
-      'mock.c3Title': 'Settings & E2EE keys',
-      'mock.c3Desc': 'Material You, battery exemption shortcut, LRA haptics, and Ed25519 fingerprint.',
+      'shots.lead':
+        'Tap any screen to inspect it full-size. Screenshots automatically switch between light and dark themes.',
+      'shots.s0Title': 'Chats, Search & Tabs',
+      'shots.s0Desc': 'Floating search bar with Online status pill, MaterialShapes avatars, category chips, and New chat extended FAB.',
+      'shots.s1Title': 'Encrypted Timeline & E2EE',
+      'shots.s1Desc': 'Floating encrypted header, history pagination, grouped bubbles, and composer with organic attachment button.',
+      'shots.s2Title': 'New Chat & E2EE Toggle',
+      'shots.s2Desc': 'Bottom sheet for direct chats, creating or joining rooms, with a toggle for Olm / Megolm encryption.',
       'haptics.title': 'SecuexHaptics.kt Profile Simulator',
       'haptics.desc':
         'Pick a strength preset and trigger any cue — the scope plots exact HD primitive timing (and decelerating scroll ticks). On supported Android browsers it also invokes <code>navigator.vibrate</code>.',
@@ -278,7 +240,7 @@
       'dl.title': 'Try Secuex on Android',
       'dl.text':
         'Grab the latest release on GitHub or build the APK locally in a single command. You do not even need a Matrix account to explore — interactive Demo mode is built in.',
-      'dl.cta': 'Open releases',
+      'dl.cta': 'Download app-release.apk',
       'dl.copyBtn': 'Copy build command',
       'dl.copied': 'Copied!',
       'dl.repoBtn': 'Source code',
@@ -588,6 +550,7 @@
     selectedMsgId = null;
     reactionPicker.hidden = true;
     renderRoom();
+    updateScreenshots();
   }
 
   // ---- Interactive Phone Demo ----
@@ -1036,6 +999,73 @@
     });
   }
 
+  // ---- Theme-Aware Screenshots & Lightbox ----
+  const SHOTS = [
+    { key: 'rooms', titleKey: 'shots.s0Title', descKey: 'shots.s0Desc' },
+    { key: 'chat', titleKey: 'shots.s1Title', descKey: 'shots.s1Desc' },
+    { key: 'newchat', titleKey: 'shots.s2Title', descKey: 'shots.s2Desc' },
+  ];
+  let activeShotIndex = 0;
+  const lightbox = document.getElementById('lightbox');
+  const lightboxImg = document.getElementById('lightboxImg');
+  const lightboxTitle = document.getElementById('lightboxTitle');
+  const lightboxDesc = document.getElementById('lightboxDesc');
+  const lightboxClose = document.getElementById('lightboxClose');
+  const lightboxPrev = document.getElementById('lightboxPrev');
+  const lightboxNext = document.getElementById('lightboxNext');
+
+  function getShotSrc(key) {
+    return `assets/screenshots/screen-${key}-${getActiveTheme()}.webp`;
+  }
+
+  function renderLightbox(index) {
+    if (!lightbox) return;
+    activeShotIndex = (index + SHOTS.length) % SHOTS.length;
+    const shot = SHOTS[activeShotIndex];
+    const dict = I18N[currentLang];
+    lightboxImg.src = getShotSrc(shot.key);
+    lightboxImg.alt = dict[shot.titleKey];
+    lightboxTitle.textContent = dict[shot.titleKey];
+    lightboxDesc.textContent = dict[shot.descKey];
+  }
+
+  function updateScreenshots() {
+    const dict = I18N[currentLang];
+    document.querySelectorAll('.shot-card__trigger').forEach((btn) => {
+      const idx = Number(btn.getAttribute('data-shot-index'));
+      const shot = SHOTS[idx];
+      const img = btn.querySelector('img');
+      if (shot && img) {
+        img.src = getShotSrc(shot.key);
+        img.alt = dict[shot.titleKey];
+      }
+    });
+    if (lightbox && lightbox.open) {
+      renderLightbox(activeShotIndex);
+    }
+  }
+
+  document.querySelectorAll('.shot-card__trigger').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.getAttribute('data-shot-index')) || 0;
+      renderLightbox(idx);
+      if (lightbox) lightbox.showModal();
+    });
+  });
+
+  if (lightbox) {
+    lightboxClose.addEventListener('click', () => lightbox.close());
+    lightboxPrev.addEventListener('click', () => renderLightbox(activeShotIndex - 1));
+    lightboxNext.addEventListener('click', () => renderLightbox(activeShotIndex + 1));
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) lightbox.close();
+    });
+    lightbox.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') renderLightbox(activeShotIndex - 1);
+      if (event.key === 'ArrowRight') renderLightbox(activeShotIndex + 1);
+    });
+  }
+
   // ---- Top Bar Controls ----
   langToggle.addEventListener('click', () => {
     applyLanguage(currentLang === 'ru' ? 'en' : 'ru');
@@ -1050,6 +1080,7 @@
       // ignore
     }
     updateMetaThemeColor();
+    updateScreenshots();
     drawHapticScope(currentHapticKey, 1);
   });
 
@@ -1067,6 +1098,7 @@
   darkMediaQuery.addEventListener('change', () => {
     if (!document.documentElement.getAttribute('data-theme')) {
       updateMetaThemeColor();
+      updateScreenshots();
       drawHapticScope(currentHapticKey, 1);
     }
   });
@@ -1090,5 +1122,6 @@
   // ---- Init ----
   applyAccent(getActiveAccent());
   renderRoom();
+  updateScreenshots();
   drawHapticScope('scroll', 1);
 })();

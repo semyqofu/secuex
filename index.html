@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=1">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
   <!-- Decorative MD3 Expressive backdrop shapes -->
@@ -400,131 +400,47 @@
         <button type="button" class="lab-tab" data-tab="arch" role="tab" aria-selected="false" aria-controls="panel-arch" id="tab-arch" data-i18n="lab.tabArch">Стек и код</button>
       </div>
 
-      <!-- Tab Panel 1: Screen Mockups -->
+      <!-- Tab Panel 1: Real Theme-Aware Screenshots -->
       <div class="lab-panel is-active" id="panel-screens" role="tabpanel" aria-labelledby="tab-screens">
-        <div class="mockups-grid">
-          <!-- Mockup: Login -->
-          <article class="mockup-card">
-            <div class="mockup-screen">
-              <div class="mini-center">
-                <img src="assets/favicon.svg" alt="" width="40" height="40" class="mini-logo">
-                <strong>Secuex</strong>
-                <span class="mini-muted" data-i18n="mock.loginSub">Matrix · M3 Expressive</span>
+        <p class="shots-note" data-i18n="shots.lead">
+          Нажмите на любой экран, чтобы открыть его в полном размере. Скриншоты автоматически переключаются между светлой и тёмной темой сайта.
+        </p>
+        <div class="screenshots-grid">
+          <figure class="shot-card">
+            <button type="button" class="shot-card__trigger" data-shot-index="0" aria-label="Увеличить скриншот списка чатов">
+              <div class="device-frame">
+                <img src="assets/screenshots/screen-rooms-light.webp" alt="Главный экран Secuex со списком чатов, плавающей строкой поиска, индикатором «Онлайн», вкладками фильтров и кнопкой «Новый чат»" width="438" height="1024" loading="lazy">
               </div>
-              <div class="mini-field">
-                <span class="mini-label">.well-known</span>
-                <span class="mini-value">matrix.org ✓</span>
-              </div>
-              <div class="mini-segmented">
-                <span class="is-on" data-i18n="mock.signIn">Вход</span>
-                <span data-i18n="mock.register">Регистрация</span>
-              </div>
-              <div class="mini-btn mini-btn--primary" data-i18n="mock.signInBtn">Войти в Matrix</div>
-              <div class="mini-btn mini-btn--tonal" data-i18n="mock.ssoBtn">SSO / OIDC</div>
-              <div class="mini-btn mini-btn--outline" data-i18n="mock.demoBtn">Демо-режим</div>
-            </div>
-            <div class="mockup-card__caption">
-              <strong data-i18n="mock.c0Title">Вход и .well-known</strong>
-              <span data-i18n="mock.c0Desc">Пароль, регистрация по токену, SSO (secuex://auth) и локальный Demo.</span>
-            </div>
-          </article>
+            </button>
+            <figcaption class="shot-card__caption">
+              <strong data-i18n="shots.s0Title">Чаты, поиск и вкладки</strong>
+              <span data-i18n="shots.s0Desc">Плавающий поиск со статусом «Онлайн», аватары MaterialShapes, чипы категорий и extended FAB «Новый чат».</span>
+            </figcaption>
+          </figure>
 
-          <!-- Mockup: Room List & Folders -->
-          <article class="mockup-card">
-            <div class="mockup-screen">
-              <div class="mini-search" data-i18n="mock.search">Поиск комнат и людей…</div>
-              <div class="mini-chips">
-                <span class="is-on" data-i18n="mock.tabAll">Все</span>
-                <span data-i18n="mock.tabUnread">Непрочит.</span>
-                <span data-i18n="mock.tabWork">Работа</span>
+          <figure class="shot-card">
+            <button type="button" class="shot-card__trigger" data-shot-index="1" aria-label="Увеличить скриншот переписки с E2EE">
+              <div class="device-frame">
+                <img src="assets/screenshots/screen-chat-light.webp" alt="Экран переписки Secuex с зашифрованным чатом, плавающей шапкой, сгруппированными пузырями и композером с кнопкой вложений" width="438" height="1024" loading="lazy">
               </div>
-              <div class="mini-row">
-                <span class="mini-av mini-av--cookie">A</span>
-                <div class="mini-row__text">
-                  <strong>Alice</strong>
-                  <span data-i18n="mock.typing">Печатает…</span>
-                </div>
-                <span class="mini-badge">2</span>
-              </div>
-              <div class="mini-row">
-                <span class="mini-av mini-av--clover">S</span>
-                <div class="mini-row__text">
-                  <strong>Secuex M3E Design</strong>
-                  <span>22dp / 6dp tokens</span>
-                </div>
-                <span class="mini-badge">1</span>
-              </div>
-              <div class="mini-invite">
-                <div>
-                  <strong>Kotlin Compose</strong>
-                  <span data-i18n="mock.inviteFrom">Приглашение от Leo</span>
-                </div>
-                <div class="mini-invite__btns">
-                  <span class="is-ok">✓</span>
-                  <span>×</span>
-                </div>
-              </div>
-            </div>
-            <div class="mockup-card__caption">
-              <strong data-i18n="mock.c1Title">Чаты и свои папки</strong>
-              <span data-i18n="mock.c1Desc">Аватары Cookie9Sided/Clover4Leaf, фильтры, папки с иконками и карточки инвайтов.</span>
-            </div>
-          </article>
+            </button>
+            <figcaption class="shot-card__caption">
+              <strong data-i18n="shots.s1Title">Переписка и E2EE</strong>
+              <span data-i18n="shots.s1Desc">Плавающая шапка с шифрованием, догрузка ранних сообщений, группировка пузырей и композер с органической кнопкой вложений.</span>
+            </figcaption>
+          </figure>
 
-          <!-- Mockup: Timeline & Quick Reactions -->
-          <article class="mockup-card">
-            <div class="mockup-screen">
-              <div class="mini-topbar">
-                <span>← Alice</span>
-                <span class="mini-lock">E2EE</span>
+          <figure class="shot-card">
+            <button type="button" class="shot-card__trigger" data-shot-index="2" aria-label="Увеличить скриншот создания нового чата">
+              <div class="device-frame">
+                <img src="assets/screenshots/screen-newchat-light.webp" alt="Шторка «Начать переписку» в Secuex с режимами личного чата, создания и входа в комнату и переключателем E2EE" width="438" height="1024" loading="lazy">
               </div>
-              <div class="mini-bubbles">
-                <div class="mini-bubble mini-bubble--in" data-i18n="mock.msg1">Spring-физика огонь!</div>
-                <div class="mini-bubble mini-bubble--out" data-i18n="mock.msg2">И свайп-ответ сразу inline</div>
-              </div>
-              <div class="mini-reactions-sheet">
-                <span>👍</span><span>❤️</span><span>🔥</span><span>😂</span><span>🎉</span><span>👀</span>
-              </div>
-              <div class="mini-composer">
-                <span class="mini-plus">+</span>
-                <span class="mini-input-fake" data-i18n="mock.compose">Сообщение…</span>
-              </div>
-            </div>
-            <div class="mockup-card__caption">
-              <strong data-i18n="mock.c2Title">Лента и меню реакций</strong>
-              <span data-i18n="mock.c2Desc">Плавающая шапка, группировка пузырей, вложения фото/файлов и до 8 своих эмодзи.</span>
-            </div>
-          </article>
-
-          <!-- Mockup: Settings & Two-Pane -->
-          <article class="mockup-card">
-            <div class="mockup-screen">
-              <div class="mini-topbar">
-                <strong data-i18n="mock.settings">Настройки</strong>
-                <span class="mini-muted">v0.1.0</span>
-              </div>
-              <div class="mini-setting-row">
-                <span data-i18n="mock.dynColor">Dynamic Color</span>
-                <span class="mini-switch is-on"></span>
-              </div>
-              <div class="mini-setting-row">
-                <span data-i18n="mock.online">Всегда онлайн</span>
-                <span class="mini-switch is-on"></span>
-              </div>
-              <div class="mini-setting-row">
-                <span data-i18n="mock.lang">Язык</span>
-                <span class="mini-pill-sm">RU / EN</span>
-              </div>
-              <div class="mini-keybox">
-                <span>Ed25519</span>
-                <code>A7F2 9C4E •••• 31BD</code>
-              </div>
-            </div>
-            <div class="mockup-card__caption">
-              <strong data-i18n="mock.c3Title">Настройки и E2EE-ключи</strong>
-              <span data-i18n="mock.c3Desc">Material You, обход оптимизации батареи, LRA-отклик и отпечаток Ed25519.</span>
-            </div>
-          </article>
+            </button>
+            <figcaption class="shot-card__caption">
+              <strong data-i18n="shots.s2Title">Новый чат и переключатель E2EE</strong>
+              <span data-i18n="shots.s2Desc">Bottom sheet для личного чата, создания или входа в комнату с тумблером сквозного шифрования (Olm / Megolm).</span>
+            </figcaption>
+          </figure>
         </div>
       </div>
 
@@ -697,13 +613,13 @@
           </div>
 
           <div class="download-banner__actions">
-            <a class="md-btn md-btn--filled md-btn--xl" href="https://github.com/semyqofu/secuex/releases/latest" target="_blank" rel="noopener noreferrer">
+            <a class="md-btn md-btn--filled md-btn--xl" href="https://github.com/semyqofu/secuex/releases/latest/download/app-release.apk" download="app-release.apk">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                 <polyline points="7 10 12 15 17 10"></polyline>
                 <line x1="12" y1="15" x2="12" y2="3"></line>
               </svg>
-              <span data-i18n="dl.cta">Открыть релизы</span>
+              <span data-i18n="dl.cta">Скачать app-release.apk</span>
             </a>
 
             <button type="button" class="md-btn md-btn--surface md-btn--xl" id="copyBuildBtn">
@@ -761,6 +677,37 @@
     </div>
   </footer>
 
-  <script src="app.js?v=1"></script>
+  <!-- Native HTML Dialog Lightbox for Screenshots -->
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lightboxTitle">
+    <div class="lightbox__surface">
+      <div class="lightbox__header">
+        <div>
+          <h3 id="lightboxTitle" class="lightbox__title"></h3>
+          <p id="lightboxDesc" class="lightbox__desc"></p>
+        </div>
+        <button type="button" class="md-icon-btn" id="lightboxClose" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="lightbox__media">
+        <button type="button" class="md-icon-btn lightbox__nav" id="lightboxPrev" aria-label="Предыдущий скриншот">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <img id="lightboxImg" src="" alt="" width="438" height="1024">
+        <button type="button" class="md-icon-btn lightbox__nav" id="lightboxNext" aria-label="Следующий скриншот">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="app.js?v=2"></script>
 </body>
 </html>
