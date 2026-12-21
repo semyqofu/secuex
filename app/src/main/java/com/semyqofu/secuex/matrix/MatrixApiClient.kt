@@ -26,6 +26,11 @@ class MatrixApiClient(
     private val syncClient: OkHttpClient = httpClient.newBuilder()
         .readTimeout(45, TimeUnit.SECONDS)
         .build(),
+    private val quickLookupClient: OkHttpClient = httpClient.newBuilder()
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(4, TimeUnit.SECONDS)
+        .callTimeout(5, TimeUnit.SECONDS)
+        .build(),
     private val gson: Gson = Gson()
 ) {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
@@ -38,36 +43,93 @@ class MatrixApiClient(
             .build()
     }
 
+    suspend fun resolveHomeserverBaseUrl(serverInput: String): String = withContext(Dispatchers.IO) {
+        val normalized = normalizeServerUrl(serverInput)
+        val discovered = lookupWellKnownBaseUrl(normalized)
+        if (!discovered.isNullOrBlank() && discovered != normalized) {
+            if (isHomeserverReachable(discovered)) {
+                return@withContext discovered
+            }
+            Log.w(
+                "SecuexMatrix",
+                ".well-known base_url $discovered is unreachable, falling back to $normalized"
+            )
+        }
+        normalized
+    }
+
+    private fun lookupWellKnownBaseUrl(normalized: String): String? = runCatching {
+        val wkReq = Request.Builder()
+            .url("${normalized.trimEnd('/')}/.well-known/matrix/client")
+            .get()
+            .build()
+        quickLookupClient.newCall(wkReq).execute().use { resp ->
+            if (!resp.isSuccessful) return@use null
+            val body = resp.body.string()
+            val obj = JsonParser.parseString(body).asJsonObject
+            obj.getAsJsonObject("m.homeserver")
+                ?.get("base_url")
+                ?.asString
+                ?.trim()
+                ?.trimEnd('/')
+                ?.takeIf { it.isNotBlank() }
+        }
+    }.getOrNull()
+
+    private fun isHomeserverReachable(baseUrl: String): Boolean = runCatching {
+        val req = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/_matrix/client/versions")
+            .get()
+            .build()
+        quickLookupClient.newCall(req).execute().use { resp ->
+            resp.isSuccessful
+        }
+    }.getOrDefault(false)
+
     suspend fun discoverHomeserver(serverInput: String): HomeserverInfo = withContext(Dispatchers.IO) {
         val normalized = normalizeServerUrl(serverInput)
         val serverName = normalized.removePrefix("https://").removePrefix("http://").substringBefore('/')
 
-        var baseUrl = normalized
-        // Try .well-known/matrix/client first (best effort)
-        runCatching {
-            val wkReq = Request.Builder()
-                .url("${normalized.trimEnd('/')}/.well-known/matrix/client")
-                .get()
-                .build()
-            httpClient.newCall(wkReq).execute().use { resp ->
-                if (resp.isSuccessful) {
-                    val body = resp.body.string()
-                    val obj = JsonParser.parseString(body).asJsonObject
-                    val discovered = obj.getAsJsonObject("m.homeserver")?.get("base_url")?.asString
-                    if (!discovered.isNullOrBlank()) {
-                        baseUrl = discovered.trimEnd('/')
-                    }
-                }
-            }
-        }
+        // Try .well-known/matrix/client first (best effort, fast timeout)
+        val discovered = lookupWellKnownBaseUrl(normalized)
+        val candidates = listOfNotNull(discovered, normalized).distinct()
 
-        val versionsObj = executeJson(
-            client = httpClient,
-            request = Request.Builder()
-                .url("$baseUrl/_matrix/client/versions")
-                .get()
-                .build()
-        )
+        var baseUrl = candidates.first()
+        val versionsObj = if (candidates.size > 1) {
+            val primaryResult = runCatching {
+                executeJson(
+                    client = quickLookupClient,
+                    request = Request.Builder()
+                        .url("$baseUrl/_matrix/client/versions")
+                        .get()
+                        .build()
+                )
+            }
+            if (primaryResult.isSuccess) {
+                primaryResult.getOrThrow()
+            } else {
+                Log.w(
+                    "SecuexMatrix",
+                    ".well-known base_url $baseUrl failed (${primaryResult.exceptionOrNull()?.message}), falling back to ${candidates[1]}"
+                )
+                baseUrl = candidates[1]
+                executeJson(
+                    client = httpClient,
+                    request = Request.Builder()
+                        .url("$baseUrl/_matrix/client/versions")
+                        .get()
+                        .build()
+                )
+            }
+        } else {
+            executeJson(
+                client = httpClient,
+                request = Request.Builder()
+                    .url("$baseUrl/_matrix/client/versions")
+                    .get()
+                    .build()
+            )
+        }
         val versions = versionsObj.getAsJsonArray("versions")
             ?.mapNotNull { if (it.isJsonPrimitive) it.asString else null }
             ?: emptyList()
@@ -646,19 +708,24 @@ class MatrixApiClient(
         mxcUrl: String,
         mimeType: String,
         sizeBytes: Long,
-        caption: String? = null
+        caption: String? = null,
+        infoExtras: Map<String, Any> = emptyMap(),
+        extraContent: Map<String, Any> = emptyMap()
     ): String = withContext(Dispatchers.IO) {
         val displayBody = caption?.trim()?.takeIf { it.isNotBlank() } ?: filename
-        val payload = mapOf(
-            "msgtype" to msgType,
-            "body" to displayBody,
-            "filename" to filename,
-            "url" to mxcUrl,
-            "info" to mapOf(
-                "mimetype" to mimeType,
-                "size" to sizeBytes
-            )
-        )
+        val infoMap = buildMap<String, Any> {
+            put("mimetype", mimeType)
+            put("size", sizeBytes)
+            putAll(infoExtras)
+        }
+        val payload = buildMap<String, Any> {
+            put("msgtype", msgType)
+            put("body", displayBody)
+            put("filename", filename)
+            put("url", mxcUrl)
+            put("info", infoMap)
+            putAll(extraContent)
+        }
         val encodedRoom = encodeSegment(roomId)
         val encodedTxn = encodeSegment(txnId)
         val obj = executeJson(

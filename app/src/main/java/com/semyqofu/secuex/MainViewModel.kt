@@ -19,6 +19,7 @@ import java.util.UUID
 import androidx.lifecycle.viewModelScope
 import com.semyqofu.secuex.matrix.AppPreferences
 import com.semyqofu.secuex.matrix.CustomChatFolder
+import com.semyqofu.secuex.matrix.DEFAULT_DOUBLE_TAP_REACTION
 import com.semyqofu.secuex.matrix.DEFAULT_QUICK_REACTIONS
 import com.semyqofu.secuex.matrix.MAX_SCROLL_HAPTIC_STEP_DP
 import com.semyqofu.secuex.matrix.MIN_SCROLL_HAPTIC_STEP_DP
@@ -34,6 +35,7 @@ import com.semyqofu.secuex.matrix.TimelineMessage
 import com.semyqofu.secuex.matrix.e2ee.E2eeStatusSnapshot
 import com.semyqofu.secuex.service.MatrixSyncService
 import com.semyqofu.secuex.service.SecuexNotificationHelper
+import com.semyqofu.secuex.ui.audio.VoiceRecordingResult
 import com.semyqofu.secuex.ui.haptics.HapticStrength
 import com.semyqofu.secuex.ui.theme.AccentPreset
 import com.semyqofu.secuex.ui.theme.ThemeMode
@@ -363,7 +365,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun prepareSsoUrl(): String {
         val state = _loginState.value
         val discoveredUrl = state.discoveredServer?.baseUrl
-            ?: repo.discoverHomeserver(state.serverInput).getOrNull()?.baseUrl
+            ?: runCatching { repo.resolveHomeserverBaseUrl(state.serverInput) }.getOrNull()
             ?: normalizeFallbackUrl(state.serverInput)
         return repo.getSsoRedirectUrl(discoveredUrl)
     }
@@ -490,9 +492,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleReaction(message: TimelineMessage, emoji: String) {
         val roomId = _selectedRoomId.value ?: return
-        viewModelScope.launch {
-            repo.toggleReaction(roomId, message, emoji)
-        }
+        repo.enqueueToggleReaction(roomId, message, emoji)
     }
 
     fun uploadAndSendImage(uri: Uri, caption: String? = null) {
@@ -501,6 +501,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun uploadAndSendFile(uri: Uri, caption: String? = null) {
         uploadAttachmentInternal(uri = uri, caption = caption, isImagePicker = false)
+    }
+
+    fun sendVoiceRecording(recording: VoiceRecordingResult) {
+        val roomId = _selectedRoomId.value ?: return
+        viewModelScope.launch {
+            _isUploadingMedia.value = true
+            val result = withContext(Dispatchers.IO) {
+                repo.sendVoiceMessage(
+                    roomId = roomId,
+                    bytes = recording.bytes,
+                    durationMs = recording.durationMs,
+                    waveform = recording.waveform,
+                    localFilePath = recording.file.absolutePath
+                )
+            }
+            _isUploadingMedia.value = false
+            result.onFailure {
+                _snackbarMessage.value = it.message ?: str(R.string.msg_voice_failed)
+            }
+        }
+    }
+
+    suspend fun resolveAudioFileForPlayback(message: TimelineMessage, context: Context): File? {
+        return withContext(Dispatchers.IO) {
+            repo.resolveFileForViewing(message, context.cacheDir, context.contentResolver).getOrNull()
+        }
     }
 
     private fun uploadAttachmentInternal(uri: Uri, caption: String?, isImagePicker: Boolean) {
@@ -825,6 +851,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resetQuickReactions() {
         repo.updatePreferences { it.copy(quickReactions = DEFAULT_QUICK_REACTIONS) }
+    }
+
+    fun setDoubleTapReaction(emoji: String) {
+        val clean = emoji.trim().ifEmpty { DEFAULT_DOUBLE_TAP_REACTION }
+        repo.updatePreferences { it.copy(doubleTapReaction = clean) }
     }
 
     fun toggleFilterVisibility(filter: RoomFilter) {

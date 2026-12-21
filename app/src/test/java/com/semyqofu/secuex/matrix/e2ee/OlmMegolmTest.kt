@@ -160,4 +160,49 @@ class OlmMegolmTest {
         )
         assertArrayEquals(fileBytes, dec2)
     }
+
+    @Test
+    fun mergeMegolmInboundMapsKeepsEarliestIndexAndResetsToInitial() {
+        val parts0 = listOf("p0", "p1", "p2", "p3")
+        val parts5 = listOf("q0", "q1", "q2", "q3")
+        val key = "!r:ex|sess1"
+
+        val archive = mutableMapOf<String, SerializedMegolmInbound>()
+        val laterRatcheted = SerializedMegolmInbound(
+            roomId = "!r:ex",
+            sessionId = "sess1",
+            senderKey = "sk",
+            signingPublicB64 = "ed",
+            initialIndex = 5,
+            initialPartsB64 = parts5,
+            currentIndex = 9,
+            currentPartsB64 = listOf("r0", "r1", "r2", "r3")
+        )
+        // First insert resets currentIndex -> initialIndex (5)
+        assertEquals(true, mergeMegolmInboundMaps(archive, mapOf(key to laterRatcheted)))
+        assertEquals(5, archive[key]!!.initialIndex)
+        assertEquals(5, archive[key]!!.currentIndex)
+        assertEquals(parts5, archive[key]!!.currentPartsB64)
+
+        // Incoming session with earlier initialIndex (0) replaces and resets to 0
+        val earlierRatcheted = SerializedMegolmInbound(
+            roomId = "!r:ex",
+            sessionId = "sess1",
+            senderKey = "sk",
+            signingPublicB64 = "ed",
+            initialIndex = 0,
+            initialPartsB64 = parts0,
+            currentIndex = 12,
+            currentPartsB64 = listOf("x0", "x1", "x2", "x3")
+        )
+        assertEquals(true, mergeMegolmInboundMaps(archive, mapOf(key to earlierRatcheted)))
+        assertEquals(0, archive[key]!!.initialIndex)
+        assertEquals(0, archive[key]!!.currentIndex)
+        assertEquals(parts0, archive[key]!!.currentPartsB64)
+
+        // Re-merging a later session (5) does NOT overwrite the earlier (0) session
+        assertEquals(false, mergeMegolmInboundMaps(archive, mapOf(key to laterRatcheted)))
+        assertEquals(0, archive[key]!!.initialIndex)
+        assertEquals(0, archive[key]!!.currentIndex)
+    }
 }

@@ -156,4 +156,48 @@ class MatrixApiClientTest {
         assertTrue(roomReq.path!!.endsWith("/state/m.room.avatar"))
         assertTrue(roomReq.body.readUtf8().contains("mxc://matrix.org/roomav1"))
     }
+
+    @Test
+    fun fallsBackToNormalizedHostWhenWellKnownBaseUrlIsUnreachable() = runTest {
+        val baseUrl = server.url("").toString().trimEnd('/')
+        val deadServer = MockWebServer()
+        deadServer.start()
+        val deadUrl = deadServer.url("").toString().trimEnd('/')
+        deadServer.shutdown()
+
+        // 1. resolveHomeserverBaseUrl falls back to normalized host when .well-known host is dead
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"m.homeserver":{"base_url":"$deadUrl"}}"""
+            )
+        )
+        assertEquals(baseUrl, api.resolveHomeserverBaseUrl(baseUrl))
+
+        // 2. discoverHomeserver also falls back cleanly to normalized host
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"m.homeserver":{"base_url":"$deadUrl"}}"""
+            )
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"versions":["v1.11"]}"""
+            )
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"flows":[{"type":"m.login.password"},{"type":"m.login.sso"}]}"""
+            )
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(401).setBody(
+                """{"session":"s1","flows":[{"stages":["m.login.dummy"]}]}"""
+            )
+        )
+
+        val info = api.discoverHomeserver(baseUrl)
+        assertEquals(baseUrl, info.baseUrl)
+        assertTrue(info.supportsPassword)
+        assertTrue(info.supportsSso)
+    }
 }

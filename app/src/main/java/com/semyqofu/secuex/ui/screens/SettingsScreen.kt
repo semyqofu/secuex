@@ -102,6 +102,7 @@ import com.semyqofu.secuex.MainUiState
 import com.semyqofu.secuex.R
 import com.semyqofu.secuex.RoomFilter
 import com.semyqofu.secuex.matrix.CustomChatFolder
+import com.semyqofu.secuex.matrix.DEFAULT_DOUBLE_TAP_REACTION
 import com.semyqofu.secuex.matrix.DEFAULT_QUICK_REACTIONS
 import com.semyqofu.secuex.matrix.MAX_SCROLL_HAPTIC_STEP_DP
 import com.semyqofu.secuex.matrix.MIN_SCROLL_HAPTIC_STEP_DP
@@ -112,6 +113,7 @@ import com.semyqofu.secuex.ui.components.AvatarShapeKind
 import com.semyqofu.secuex.ui.components.SecuexAvatar
 import com.semyqofu.secuex.ui.haptics.HapticStrength
 import com.semyqofu.secuex.ui.haptics.LocalSecuexHaptics
+import com.semyqofu.secuex.ui.haptics.rememberScrollHapticConnection
 import com.semyqofu.secuex.ui.theme.AccentPreset
 import com.semyqofu.secuex.ui.theme.SecuexSpacing
 import com.semyqofu.secuex.ui.theme.ThemeMode
@@ -140,6 +142,7 @@ fun SettingsScreen(
     onLanguageChange: (String) -> Unit,
     onQuickReactionsChange: (List<String>) -> Unit,
     onResetQuickReactions: () -> Unit,
+    onDoubleTapReactionChange: (String) -> Unit = {},
     onToggleFilterVisibility: (RoomFilter) -> Unit,
     onSaveFolder: (String?, String, String, List<String>) -> Unit,
     onDeleteFolder: (String) -> Unit,
@@ -159,6 +162,10 @@ fun SettingsScreen(
     val session = state.session
     val prefs = state.preferences
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollHapticConnection = rememberScrollHapticConnection(
+        enabled = prefs.scrollHapticsEnabled,
+        stepDp = prefs.scrollHapticStepDp
+    )
 
     var showEditNameDialog by remember { mutableStateOf(false) }
     var showFolderEditor by remember { mutableStateOf(false) }
@@ -191,6 +198,7 @@ fun SettingsScreen(
 
     val activeLanguageTag = prefs.languageTag
     val currentQuickReactions = prefs.quickReactions.ifEmpty { DEFAULT_QUICK_REACTIONS }
+    val currentDoubleTapReaction = prefs.doubleTapReaction.ifBlank { DEFAULT_DOUBLE_TAP_REACTION }
 
     val avatarPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -231,6 +239,7 @@ fun SettingsScreen(
                 modifier = Modifier
                     .widthIn(max = 600.dp)
                     .fillMaxWidth()
+                    .nestedScroll(scrollHapticConnection)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = SecuexSpacing.md, vertical = SecuexSpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(SecuexSpacing.md)
@@ -660,6 +669,51 @@ fun SettingsScreen(
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text(stringResource(R.string.settings_reactions_add_button))
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = stringResource(R.string.settings_double_tap_reaction_title),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_double_tap_reaction_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            val doubleTapCandidates = remember(currentDoubleTapReaction, currentQuickReactions) {
+                                (listOf(currentDoubleTapReaction) + currentQuickReactions).distinct()
+                            }
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                doubleTapCandidates.forEach { emoji ->
+                                    val selected = emoji == currentDoubleTapReaction
+                                    Surface(
+                                        shape = if (selected) MaterialShapes.Cookie9Sided.toShape() else CircleShape,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerHigh
+                                        },
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(if (selected) MaterialShapes.Cookie9Sided.toShape() else CircleShape)
+                                            .clickable {
+                                                haptics.tick()
+                                                onDoubleTapReactionChange(emoji)
+                                            }
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(text = emoji, style = MaterialTheme.typography.titleMedium)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

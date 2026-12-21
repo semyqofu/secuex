@@ -176,7 +176,9 @@ fun SecuexRoot(
                     onSignIn = viewModel::signIn,
                     onRegister = viewModel::registerAccount,
                     onPrepareSsoUrl = viewModel::prepareSsoUrl,
-                    onDemoMode = viewModel::startDemoMode
+                    onDemoMode = viewModel::startDemoMode,
+                    scrollHapticsEnabled = uiState.preferences.scrollHapticsEnabled,
+                    scrollHapticStepDp = uiState.preferences.scrollHapticStepDp
                 )
             } else {
                 val activeRoom = uiState.activeRoom
@@ -198,6 +200,7 @@ fun SecuexRoot(
                             onLanguageChange = viewModel::setLanguageTag,
                             onQuickReactionsChange = viewModel::setQuickReactions,
                             onResetQuickReactions = viewModel::resetQuickReactions,
+                            onDoubleTapReactionChange = viewModel::setDoubleTapReaction,
                             onToggleFilterVisibility = viewModel::toggleFilterVisibility,
                             onSaveFolder = viewModel::upsertCustomFolder,
                             onDeleteFolder = viewModel::deleteCustomFolder,
@@ -242,6 +245,7 @@ fun SecuexRoot(
                                         localRoomAvatarPath = uiState.localAvatars[activeRoom.summary.roomId],
                                         downloadedFileKeys = uiState.downloadedFiles.keys,
                                         quickReactions = uiState.preferences.quickReactions,
+                                        doubleTapReaction = uiState.preferences.doubleTapReaction,
                                         scrollHapticsEnabled = uiState.preferences.scrollHapticsEnabled,
                                         scrollHapticStepDp = uiState.preferences.scrollHapticStepDp,
                                         replyingTo = uiState.replyingTo,
@@ -261,6 +265,8 @@ fun SecuexRoot(
                                         onToggleReaction = viewModel::toggleReaction,
                                         onPickImage = viewModel::uploadAndSendImage,
                                         onPickFile = viewModel::uploadAndSendFile,
+                                        onSendVoice = viewModel::sendVoiceRecording,
+                                        onResolveAudioFile = { msg -> viewModel.resolveAudioFileForPlayback(msg, context) },
                                         onDownloadFile = { msg -> viewModel.downloadFileToDownloads(msg, context, openIfAlreadyDownloaded = true) },
                                         onForceSaveFile = { msg -> viewModel.downloadFileToDownloads(msg, context, openIfAlreadyDownloaded = false) },
                                         onOpenFile = { msg -> viewModel.openMediaAttachment(msg, context) },
@@ -331,6 +337,7 @@ fun SecuexRoot(
                                         localRoomAvatarPath = uiState.localAvatars[room.summary.roomId],
                                         downloadedFileKeys = uiState.downloadedFiles.keys,
                                         quickReactions = uiState.preferences.quickReactions,
+                                        doubleTapReaction = uiState.preferences.doubleTapReaction,
                                         scrollHapticsEnabled = uiState.preferences.scrollHapticsEnabled,
                                         scrollHapticStepDp = uiState.preferences.scrollHapticStepDp,
                                         replyingTo = uiState.replyingTo,
@@ -350,6 +357,8 @@ fun SecuexRoot(
                                         onToggleReaction = viewModel::toggleReaction,
                                         onPickImage = viewModel::uploadAndSendImage,
                                         onPickFile = viewModel::uploadAndSendFile,
+                                        onSendVoice = viewModel::sendVoiceRecording,
+                                        onResolveAudioFile = { msg -> viewModel.resolveAudioFileForPlayback(msg, context) },
                                         onDownloadFile = { msg -> viewModel.downloadFileToDownloads(msg, context, openIfAlreadyDownloaded = true) },
                                         onForceSaveFile = { msg -> viewModel.downloadFileToDownloads(msg, context, openIfAlreadyDownloaded = false) },
                                         onOpenFile = { msg -> viewModel.openMediaAttachment(msg, context) },
@@ -370,6 +379,7 @@ fun SecuexRoot(
                                     onLanguageChange = viewModel::setLanguageTag,
                                     onQuickReactionsChange = viewModel::setQuickReactions,
                                     onResetQuickReactions = viewModel::resetQuickReactions,
+                                    onDoubleTapReactionChange = viewModel::setDoubleTapReaction,
                                     onToggleFilterVisibility = viewModel::toggleFilterVisibility,
                                     onSaveFolder = viewModel::upsertCustomFolder,
                                     onDeleteFolder = viewModel::deleteCustomFolder,

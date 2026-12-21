@@ -198,6 +198,16 @@ object MatrixSyncParser {
                     val targetId = relatesTo?.optString("event_id")
                     val key = relatesTo?.optString("key")
                     if (relType == "m.annotation" && targetId != null && key != null && eventId !in redactedIds) {
+                        // Drop any optimistic local_react_ placeholder for this exact (target, emoji, sender)
+                        val staleLocalKeys = rawReactions.entries
+                            .filter { (id, r) ->
+                                id.startsWith("local_react_") &&
+                                    r.targetEventId == targetId &&
+                                    r.emoji == key &&
+                                    r.senderId == senderId
+                            }
+                            .map { it.key }
+                        staleLocalKeys.forEach { rawReactions.remove(it) }
                         rawReactions[eventId] = RawReactionEvent(
                             eventId = eventId,
                             targetEventId = targetId,
@@ -239,8 +249,13 @@ object MatrixSyncParser {
             }
         }
 
-        // Rebuild reaction aggregates onto messages
-        val reactionsByTarget = rawReactions.values.groupBy { it.targetEventId }
+        // Rebuild reaction aggregates onto messages (prefer real server events over local placeholders)
+        val dedupedReactions = rawReactions.values
+            .groupBy { Triple(it.targetEventId, it.emoji, it.senderId) }
+            .map { (_, items) ->
+                items.firstOrNull { !it.eventId.startsWith("local_react_") } ?: items.first()
+            }
+        val reactionsByTarget = dedupedReactions.groupBy { it.targetEventId }
         val sortedMessages = messageMap.values
             .sortedBy { it.timestamp }
             .map { msg ->
@@ -450,6 +465,15 @@ object MatrixSyncParser {
         val sizeBytes = infoObj?.optLong("size")?.takeIf { it > 0L }
         val width = infoObj?.optInt("w")
         val height = infoObj?.optInt("h")
+        val mscAudioObj = content.optObject("org.matrix.msc1767.audio")
+        val audioDurationMs = mscAudioObj?.optLong("duration")?.takeIf { it > 0L }
+            ?: infoObj?.optLong("duration")?.takeIf { it > 0L }
+        val audioWaveform = mscAudioObj?.optArray("waveform")
+            ?.mapNotNull { elem ->
+                runCatching { elem.asInt.coerceIn(0, 1024) }.getOrNull()
+            }
+            ?.takeIf { it.isNotEmpty() }
+        val isVoiceMessage = content.has("org.matrix.msc3245.voice")
 
         val replyToId = content.optObject("m.relates_to")
             ?.optObject("m.in_reply_to")
@@ -477,6 +501,9 @@ object MatrixSyncParser {
             mediaEncryptedFileJson = mediaFileObj?.toString(),
             mediaWidth = width,
             mediaHeight = height,
+            audioDurationMs = audioDurationMs,
+            audioWaveform = audioWaveform,
+            isVoiceMessage = isVoiceMessage,
             replyToEventId = replyToId,
             replyToSenderName = replyTarget?.senderName,
             replyToBody = replyTarget?.body,
@@ -521,7 +548,7 @@ object MatrixSyncParser {
         return when (msg.msgType) {
             "m.image" -> "Photo: ${msg.body}".trim()
             "m.video" -> "Video: ${msg.body}".trim()
-            "m.audio" -> "Audio message"
+            "m.audio" -> if (msg.isVoiceMessage) "Voice message" else "Audio message"
             "m.file" -> "File: ${msg.body}".trim()
             "m.encrypted" -> "Encrypted message"
             "m.redacted" -> "Message removed"

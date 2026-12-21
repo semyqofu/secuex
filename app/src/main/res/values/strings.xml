@@ -208,6 +208,8 @@
     <string name="settings_reactions_add_label">Custom emoji</string>
     <string name="settings_reactions_add_button">Add</string>
     <string name="settings_reactions_reset">Reset</string>
+    <string name="settings_double_tap_reaction_title">Double-tap reaction</string>
+    <string name="settings_double_tap_reaction_subtitle">Sent when double-tapping a message (hold for full menu)</string>
     <string name="settings_categories_title">Categories &amp; folders</string>
     <string name="settings_categories_subtitle">Choose tabs shown on the home screen</string>
     <string name="settings_folders_heading">Custom folders</string>
@@ -295,4 +297,16 @@
     <string name="settings_haptics_scroll_interval_value">%1$d dp</string>
     <string name="settings_haptics_scroll_more_often">More often</string>
     <string name="settings_haptics_scroll_less_often">Less often</string>
+
+    <!-- Voice Messages -->
+    <string name="voice_message_label">Voice message</string>
+    <string name="voice_record_action">Record voice message</string>
+    <string name="voice_cancel">Cancel recording</string>
+    <string name="voice_play">Play voice message</string>
+    <string name="voice_pause">Pause voice message</string>
+    <string name="voice_too_short">Recording is too short</string>
+    <string name="voice_permission_required">Microphone permission is required for voice messages</string>
+    <string name="voice_record_failed">Could not start recording</string>
+    <string name="voice_play_failed">Could not play audio message</string>
+    <string name="msg_voice_failed">Failed to send voice message</string>
 </resources>

@@ -208,6 +208,8 @@
     <string name="settings_reactions_add_label">Свой эмодзи</string>
     <string name="settings_reactions_add_button">Добавить</string>
     <string name="settings_reactions_reset">Сбросить</string>
+    <string name="settings_double_tap_reaction_title">Реакция по двойному нажатию</string>
+    <string name="settings_double_tap_reaction_subtitle">Ставится при двойном тапе по сообщению (меню — по зажатию)</string>
     <string name="settings_categories_title">Категории и папки</string>
     <string name="settings_categories_subtitle">Выберите вкладки на главном экране</string>
     <string name="settings_folders_heading">Свои папки</string>
@@ -295,4 +297,16 @@
     <string name="settings_haptics_scroll_interval_value">%1$d dp</string>
     <string name="settings_haptics_scroll_more_often">Чаще</string>
     <string name="settings_haptics_scroll_less_often">Реже</string>
+
+    <!-- Голосовые сообщения -->
+    <string name="voice_message_label">Голосовое сообщение</string>
+    <string name="voice_record_action">Записать голосовое</string>
+    <string name="voice_cancel">Отменить запись</string>
+    <string name="voice_play">Воспроизвести</string>
+    <string name="voice_pause">Пауза</string>
+    <string name="voice_too_short">Запись слишком короткая</string>
+    <string name="voice_permission_required">Для записи голосовых нужен доступ к микрофону</string>
+    <string name="voice_record_failed">Не удалось начать запись</string>
+    <string name="voice_play_failed">Не удалось воспроизвести аудио</string>
+    <string name="msg_voice_failed">Не удалось отправить голосовое сообщение</string>
 </resources>

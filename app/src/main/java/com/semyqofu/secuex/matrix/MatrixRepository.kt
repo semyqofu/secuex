@@ -122,6 +122,9 @@ class MatrixRepository(
         storage.savePreferences(next)
     }
 
+    suspend fun resolveHomeserverBaseUrl(serverInput: String): String =
+        api.resolveHomeserverBaseUrl(serverInput)
+
     suspend fun discoverHomeserver(serverInput: String): Result<HomeserverInfo> = runCatching {
         api.discoverHomeserver(serverInput)
     }
@@ -580,6 +583,25 @@ class MatrixRepository(
         caption = caption
     )
 
+    suspend fun sendVoiceMessage(
+        roomId: String,
+        bytes: ByteArray,
+        durationMs: Long,
+        waveform: List<Int>,
+        localFilePath: String
+    ): Result<Unit> = sendMediaAttachment(
+        roomId = roomId,
+        msgType = "m.audio",
+        bytes = bytes,
+        mimeType = "audio/mp4",
+        filename = "voice_${System.currentTimeMillis()}.m4a",
+        localPreviewUri = localFilePath,
+        caption = "Voice message",
+        audioDurationMs = durationMs,
+        audioWaveform = waveform,
+        isVoiceMessage = true
+    )
+
     private suspend fun sendMediaAttachment(
         roomId: String,
         msgType: String,
@@ -587,7 +609,10 @@ class MatrixRepository(
         mimeType: String,
         filename: String,
         localPreviewUri: String?,
-        caption: String?
+        caption: String?,
+        audioDurationMs: Long? = null,
+        audioWaveform: List<Int>? = null,
+        isVoiceMessage: Boolean = false
     ): Result<Unit> = runCatching {
         val currentSession = _session.value ?: error("Not signed in")
         val txnId = "secuex_${UUID.randomUUID()}"
@@ -608,6 +633,9 @@ class MatrixRepository(
                     mediaFilename = filename,
                     mediaMimeType = mimeType,
                     mediaSizeBytes = bytes.size.toLong(),
+                    audioDurationMs = audioDurationMs,
+                    audioWaveform = audioWaveform,
+                    isVoiceMessage = isVoiceMessage,
                     deliveryStatus = DeliveryStatus.SENT,
                     localTxnId = txnId,
                     localPreviewUri = localPreviewUri
@@ -627,11 +655,36 @@ class MatrixRepository(
             mediaFilename = filename,
             mediaMimeType = mimeType,
             mediaSizeBytes = bytes.size.toLong(),
+            audioDurationMs = audioDurationMs,
+            audioWaveform = audioWaveform,
+            isVoiceMessage = isVoiceMessage,
             deliveryStatus = DeliveryStatus.SENDING,
             localTxnId = txnId,
             localPreviewUri = localPreviewUri
         )
         appendOrReplaceLocalMessage(roomId, optimistic)
+
+        val infoExtras = buildMap<String, Any> {
+            if (audioDurationMs != null && audioDurationMs > 0L) {
+                put("duration", audioDurationMs)
+            }
+        }
+        val extraContent = buildMap<String, Any> {
+            if (isVoiceMessage) {
+                put("org.matrix.msc3245.voice", emptyMap<String, Any>())
+            }
+            if (audioDurationMs != null && audioDurationMs > 0L) {
+                put(
+                    "org.matrix.msc1767.audio",
+                    buildMap<String, Any> {
+                        put("duration", audioDurationMs)
+                        if (!audioWaveform.isNullOrEmpty()) {
+                            put("waveform", audioWaveform)
+                        }
+                    }
+                )
+            }
+        }
 
         try {
             val room = _storeState.value.rooms[roomId]
@@ -644,16 +697,19 @@ class MatrixRepository(
                     filename = "encrypted.bin"
                 )
                 val filePayload = enc.fileFieldsWithoutUrl + ("url" to uploadedMxc)
-                val innerContent = mapOf(
-                    "msgtype" to msgType,
-                    "body" to cleanCaption,
-                    "filename" to filename,
-                    "info" to mapOf(
-                        "mimetype" to mimeType,
-                        "size" to bytes.size.toLong()
-                    ),
-                    "file" to filePayload
-                )
+                val infoMap = buildMap<String, Any> {
+                    put("mimetype", mimeType)
+                    put("size", bytes.size.toLong())
+                    putAll(infoExtras)
+                }
+                val innerContent = buildMap<String, Any> {
+                    put("msgtype", msgType)
+                    put("body", cleanCaption)
+                    put("filename", filename)
+                    put("info", infoMap)
+                    put("file", filePayload)
+                    putAll(extraContent)
+                }
                 val encryptedEvent = e2ee.encryptRoomEvent(
                     session = currentSession,
                     roomId = roomId,
@@ -674,7 +730,9 @@ class MatrixRepository(
                     mxcUrl = uploadedMxc,
                     mimeType = mimeType,
                     sizeBytes = bytes.size.toLong(),
-                    caption = caption
+                    caption = caption,
+                    infoExtras = infoExtras,
+                    extraContent = extraContent
                 )
                 uploadedMxc to eid
             }
@@ -787,43 +845,177 @@ class MatrixRepository(
     }
 
     suspend fun toggleReaction(roomId: String, message: TimelineMessage, emoji: String) {
-        val currentSession = _session.value ?: return
-        val existingReaction = message.reactions.firstOrNull { it.emoji == emoji && it.reactedByMe }
+        enqueueToggleReaction(roomId, message, emoji)
+    }
 
-        if (currentSession.isDemo) {
-            _storeState.update { state ->
-                val room = state.rooms[roomId] ?: return@update state
-                val updatedMsgs = room.messages.map { msg ->
-                    if (msg.eventId != message.eventId) msg
-                    else {
-                        val nextReactions = msg.reactions.toMutableList()
-                        val idx = nextReactions.indexOfFirst { it.emoji == emoji }
-                        if (idx >= 0) {
-                            val curr = nextReactions[idx]
-                            if (curr.reactedByMe) {
-                                if (curr.count <= 1) nextReactions.removeAt(idx)
-                                else nextReactions[idx] = curr.copy(count = curr.count - 1, reactedByMe = false, myReactionEventId = null)
-                            } else {
-                                nextReactions[idx] = curr.copy(count = curr.count + 1, reactedByMe = true, myReactionEventId = "demo_react")
-                            }
-                        } else {
-                            nextReactions.add(MessageReaction(emoji, 1, true, "demo_react"))
-                        }
-                        msg.copy(reactions = nextReactions)
+    fun enqueueToggleReaction(roomId: String, message: TimelineMessage, emoji: String) {
+        val currentSession = _session.value ?: return
+        val myUserId = currentSession.userId
+        val targetEventId = message.eventId
+        val txnId = "secuex_react_${UUID.randomUUID()}"
+        val localReactId = "local_react_$txnId"
+
+        var removedRealEvents: List<RawReactionEvent> = emptyList()
+        var didRemove = false
+
+        // Apply locally synchronously on caller thread so UI updates on the very same frame
+        _storeState.update { state ->
+            val room = state.rooms[roomId] ?: return@update state
+            val existingMine = room.rawReactions.values.filter {
+                it.targetEventId == targetEventId && it.emoji == emoji && it.senderId == myUserId
+            }
+            val nextRaw = room.rawReactions.toMutableMap()
+            val nextRedacted = room.redactedEventIds.toMutableSet()
+
+            if (existingMine.isNotEmpty() || message.reactions.any { it.emoji == emoji && it.reactedByMe }) {
+                didRemove = true
+                removedRealEvents = existingMine.filter { !it.eventId.startsWith("local_react_") }
+                existingMine.forEach { r ->
+                    nextRaw.remove(r.eventId)
+                    if (!r.eventId.startsWith("local_react_") && r.eventId != "demo_react") {
+                        nextRedacted.add(r.eventId)
                     }
                 }
-                state.copy(rooms = state.rooms + (roomId to room.copy(messages = updatedMsgs)))
+            } else {
+                didRemove = false
+                nextRaw[localReactId] = RawReactionEvent(
+                    eventId = if (currentSession.isDemo) "demo_react_${UUID.randomUUID()}" else localReactId,
+                    targetEventId = targetEventId,
+                    emoji = emoji,
+                    senderId = myUserId
+                )
             }
-            return
+
+            val updatedMsgs = recomputeReactionsForTarget(
+                messages = room.messages,
+                targetEventId = targetEventId,
+                rawReactions = nextRaw,
+                myUserId = myUserId
+            )
+            state.copy(
+                rooms = state.rooms + (
+                    roomId to room.copy(
+                        messages = updatedMsgs,
+                        rawReactions = nextRaw,
+                        redactedEventIds = nextRedacted
+                    )
+                )
+            )
         }
 
-        val txnId = "secuex_react_${UUID.randomUUID()}"
-        runCatching {
-            if (existingReaction?.myReactionEventId != null) {
-                api.redactEvent(currentSession, roomId, existingReaction.myReactionEventId, txnId)
+        if (currentSession.isDemo) return
+
+        scope.launch {
+            if (didRemove) {
+                val realToRedact = removedRealEvents
+                if (realToRedact.isEmpty()) return@launch
+                try {
+                    for (ev in realToRedact) {
+                        api.redactEvent(currentSession, roomId, ev.eventId, "secuex_react_${UUID.randomUUID()}")
+                    }
+                } catch (_: Exception) {
+                    // Revert optimistic removal on failure
+                    _storeState.update { state ->
+                        val room = state.rooms[roomId] ?: return@update state
+                        val nextRaw = room.rawReactions.toMutableMap()
+                        val nextRedacted = room.redactedEventIds.toMutableSet()
+                        realToRedact.forEach { ev ->
+                            nextRaw[ev.eventId] = ev
+                            nextRedacted.remove(ev.eventId)
+                        }
+                        val updatedMsgs = recomputeReactionsForTarget(
+                            messages = room.messages,
+                            targetEventId = targetEventId,
+                            rawReactions = nextRaw,
+                            myUserId = myUserId
+                        )
+                        state.copy(
+                            rooms = state.rooms + (
+                                roomId to room.copy(
+                                    messages = updatedMsgs,
+                                    rawReactions = nextRaw,
+                                    redactedEventIds = nextRedacted
+                                )
+                            )
+                        )
+                    }
+                }
             } else {
-                api.sendReaction(currentSession, roomId, txnId, message.eventId, emoji)
+                try {
+                    val realEventId = api.sendReaction(currentSession, roomId, txnId, targetEventId, emoji)
+                    if (realEventId.isNotBlank()) {
+                        _storeState.update { state ->
+                            val room = state.rooms[roomId] ?: return@update state
+                            val nextRaw = room.rawReactions.toMutableMap()
+                            val stillPresent = nextRaw.containsKey(localReactId)
+                            nextRaw.remove(localReactId)
+                            if (stillPresent && realEventId !in room.redactedEventIds) {
+                                nextRaw[realEventId] = RawReactionEvent(
+                                    eventId = realEventId,
+                                    targetEventId = targetEventId,
+                                    emoji = emoji,
+                                    senderId = myUserId
+                                )
+                            }
+                            val updatedMsgs = recomputeReactionsForTarget(
+                                messages = room.messages,
+                                targetEventId = targetEventId,
+                                rawReactions = nextRaw,
+                                myUserId = myUserId
+                            )
+                            state.copy(
+                                rooms = state.rooms + (
+                                    roomId to room.copy(messages = updatedMsgs, rawReactions = nextRaw)
+                                )
+                            )
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Revert optimistic addition on failure
+                    _storeState.update { state ->
+                        val room = state.rooms[roomId] ?: return@update state
+                        if (!room.rawReactions.containsKey(localReactId)) return@update state
+                        val nextRaw = room.rawReactions - localReactId
+                        val updatedMsgs = recomputeReactionsForTarget(
+                            messages = room.messages,
+                            targetEventId = targetEventId,
+                            rawReactions = nextRaw,
+                            myUserId = myUserId
+                        )
+                        state.copy(
+                            rooms = state.rooms + (
+                                roomId to room.copy(messages = updatedMsgs, rawReactions = nextRaw)
+                            )
+                        )
+                    }
+                }
             }
+        }
+    }
+
+    private fun recomputeReactionsForTarget(
+        messages: List<TimelineMessage>,
+        targetEventId: String,
+        rawReactions: Map<String, RawReactionEvent>,
+        myUserId: String
+    ): List<TimelineMessage> {
+        val deduped = rawReactions.values
+            .filter { it.targetEventId == targetEventId }
+            .groupBy { it.emoji to it.senderId }
+            .map { (_, items) ->
+                items.firstOrNull { !it.eventId.startsWith("local_react_") } ?: items.first()
+            }
+        val grouped = deduped.groupBy { it.emoji }.map { (emoji, items) ->
+            val mine = items.firstOrNull { it.senderId == myUserId }
+            MessageReaction(
+                emoji = emoji,
+                count = items.size,
+                reactedByMe = mine != null,
+                myReactionEventId = mine?.eventId
+            )
+        }
+        return messages.map { msg ->
+            if (msg.eventId == targetEventId) msg.copy(reactions = grouped) else msg
         }
     }
 
@@ -1196,9 +1388,10 @@ class MatrixRepository(
         syncJob?.cancel()
         val currentSession = _session.value
         if (currentSession != null && !currentSession.isDemo) {
-            api.logout(currentSession)
+            runCatching { api.logout(currentSession) }
         }
-        storage.clearAll()
+        e2ee.onLogout()
+        storage.clearSession()
         _localAvatars.value = emptyMap()
         _localRoomNames.value = emptyMap()
         _session.value = null

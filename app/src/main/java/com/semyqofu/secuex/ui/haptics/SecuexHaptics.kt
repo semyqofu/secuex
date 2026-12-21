@@ -16,8 +16,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import com.semyqofu.secuex.matrix.MAX_SCROLL_HAPTIC_STEP_DP
+import com.semyqofu.secuex.matrix.MIN_SCROLL_HAPTIC_STEP_DP
+import kotlin.math.abs
 
 enum class HapticStrength(val scale: Float) {
     SUBTLE(0.60f),
@@ -306,17 +315,18 @@ class SecuexHaptics(
         }
     }
 
-    /** Joyful double detent for toggling reactions. */
-    fun reaction(forcePlay: Boolean = false) = play(forcePlay = forcePlay, minGapMs = 25L) { scale ->
+    /** Crisp single pulse (or well-spaced dual primitive) for toggling reactions. */
+    fun reaction(forcePlay: Boolean = false) = play(forcePlay = forcePlay, minGapMs = 45L) { scale ->
         when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasTickPrimitive && hasClickPrimitive -> {
                 VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, (0.52f * scale).clamp())
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, (0.64f * scale).clamp(), 32)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, (0.50f * scale).clamp())
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, (0.66f * scale).clamp(), 48)
                     .compose()
             }
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
-                VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
+                // Single crisp click avoids muddy buzz from EFFECT_DOUBLE_CLICK on non-braking LRAs (e.g. Xperia 5 IV)
+                VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
             }
             else -> fallbackViewClick()
         }
@@ -446,5 +456,69 @@ fun rememberSecuexHaptics(
             enabled = enabled,
             strength = strength
         )
+    }
+}
+
+@Composable
+fun rememberScrollHapticConnection(
+    enabled: Boolean,
+    stepDp: Int
+): NestedScrollConnection {
+    val haptics = LocalSecuexHaptics.current
+    val density = LocalDensity.current
+    val clampedStepDp = stepDp.coerceIn(MIN_SCROLL_HAPTIC_STEP_DP, MAX_SCROLL_HAPTIC_STEP_DP)
+    val scrollDetentStepPx = with(density) { clampedStepDp.dp.toPx() }
+    return remember(haptics, enabled, scrollDetentStepPx) {
+        object : NestedScrollConnection {
+            private var accumulatedPx = 0f
+            private var lastDirection = 0f
+            private var lastFrameMs = 0L
+            private var userInitiatedScroll = false
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (!enabled || !haptics.enabled) return Offset.Zero
+                val dy = consumed.y
+                if (abs(dy) < 0.5f) return Offset.Zero
+
+                if (source == NestedScrollSource.UserInput) {
+                    userInitiatedScroll = true
+                } else if (!userInitiatedScroll) {
+                    return Offset.Zero
+                }
+
+                val dir = if (dy > 0f) 1f else -1f
+                if (lastDirection != 0f && dir != lastDirection) {
+                    accumulatedPx = 0f
+                }
+                lastDirection = dir
+
+                val nowMs = SystemClock.elapsedRealtime()
+                val dtMs = (nowMs - lastFrameMs).coerceIn(8L, 120L)
+                lastFrameMs = nowMs
+
+                // Velocity-coupled amplitude; position-based step naturally slows ticks as fling decelerates
+                val speedPxPerSec = abs(dy) / (dtMs / 1000f)
+                val velocityFactor = ((speedPxPerSec - 220f) / 3_600f).coerceIn(0f, 1f)
+
+                accumulatedPx += abs(dy)
+                if (accumulatedPx >= scrollDetentStepPx) {
+                    accumulatedPx %= scrollDetentStepPx
+                    haptics.scrollTick(velocityFactor = velocityFactor)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                accumulatedPx = 0f
+                lastDirection = 0f
+                lastFrameMs = 0L
+                userInitiatedScroll = false
+                return Velocity.Zero
+            }
+        }
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,11 +62,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,6 +91,7 @@ import com.semyqofu.secuex.ui.components.SecuexAvatar
 import com.semyqofu.secuex.ui.components.SyncStatusPill
 import com.semyqofu.secuex.ui.components.formatRelativeTime
 import com.semyqofu.secuex.ui.haptics.LocalSecuexHaptics
+import com.semyqofu.secuex.ui.haptics.rememberScrollHapticConnection
 import com.semyqofu.secuex.ui.theme.SecuexSpacing
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -101,6 +111,10 @@ fun RoomListScreen(
 ) {
     val session = state.session
     val haptics = LocalSecuexHaptics.current
+    val scrollHapticConnection = rememberScrollHapticConnection(
+        enabled = state.preferences.scrollHapticsEnabled,
+        stepDp = state.preferences.scrollHapticStepDp
+    )
 
     Scaffold(
         modifier = modifier,
@@ -150,9 +164,9 @@ fun RoomListScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Rounded.Forum,
+                                painter = painterResource(id = R.drawable.ic_launcher_monochrome),
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(30.dp)
                             )
                         }
                     }
@@ -178,6 +192,9 @@ fun RoomListScreen(
             }
 
             // Expressive Search Pill Header (Element X inspired)
+            val searchFocusRequester = remember { FocusRequester() }
+            var searchWasFocused by remember { mutableStateOf(false) }
+            val searchPillInteraction = remember { MutableInteractionSource() }
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -185,6 +202,15 @@ fun RoomListScreen(
                     .fillMaxWidth()
                     .padding(horizontal = SecuexSpacing.md, vertical = SecuexSpacing.xs)
                     .height(56.dp)
+                    .clickable(
+                        interactionSource = searchPillInteraction,
+                        indication = null
+                    ) {
+                        if (searchWasFocused) {
+                            haptics.tick()
+                        }
+                        searchFocusRequester.requestFocus()
+                    }
             ) {
                 Row(
                     modifier = Modifier
@@ -219,11 +245,22 @@ fun RoomListScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             ),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(searchFocusRequester)
+                                .onFocusChanged { focusState ->
+                                    if (focusState.isFocused && !searchWasFocused) {
+                                        haptics.tick()
+                                    }
+                                    searchWasFocused = focusState.isFocused
+                                }
                         )
                     }
                     if (state.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearchQueryChange("") }) {
+                        IconButton(onClick = {
+                            haptics.tick()
+                            onSearchQueryChange("")
+                        }) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = stringResource(R.string.rooms_clear_search)
@@ -233,13 +270,19 @@ fun RoomListScreen(
                         SyncStatusPill(
                             status = state.syncStatus,
                             isDemo = session?.isDemo == true,
-                            onRetry = onRetrySync
+                            onRetry = {
+                                haptics.click()
+                                onRetrySync()
+                            }
                         )
                     }
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .clickable(onClick = onOpenSettings)
+                            .clickable {
+                                haptics.click()
+                                onOpenSettings()
+                            }
                             .padding(2.dp)
                     ) {
                         SecuexAvatar(
@@ -321,7 +364,9 @@ fun RoomListScreen(
                 )
             } else {
                 LazyColumn(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .nestedScroll(scrollHapticConnection),
                     contentPadding = PaddingValues(
                         start = SecuexSpacing.md,
                         end = SecuexSpacing.md,

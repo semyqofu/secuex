@@ -14,6 +14,7 @@ import java.io.File
 import java.security.MessageDigest
 
 val DEFAULT_QUICK_REACTIONS = listOf("👍", "❤️", "🔥", "😂", "🎉", "👀")
+const val DEFAULT_DOUBLE_TAP_REACTION = "❤️"
 const val MIN_SCROLL_HAPTIC_STEP_DP = 48
 const val MAX_SCROLL_HAPTIC_STEP_DP = 240
 const val DEFAULT_SCROLL_HAPTIC_STEP_DP = 112
@@ -31,6 +32,7 @@ data class AppPreferences(
     val accentPreset: AccentPreset = AccentPreset.MATRIX_MINT,
     val languageTag: String = "",
     val quickReactions: List<String> = DEFAULT_QUICK_REACTIONS,
+    val doubleTapReaction: String = DEFAULT_DOUBLE_TAP_REACTION,
     val hiddenFilters: Set<String> = emptySet(),
     val customFolders: List<CustomChatFolder> = emptyList(),
     val notificationsEnabled: Boolean = true,
@@ -123,6 +125,10 @@ class SessionStorage(context: Context) {
             ?.distinct()
             ?.takeIf { it.isNotEmpty() }
             ?: DEFAULT_QUICK_REACTIONS
+        val safeDoubleTapReaction = parsed.doubleTapReaction
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: DEFAULT_DOUBLE_TAP_REACTION
         val safeHidden = parsed.hiddenFilters?.toSet().orEmpty()
         val safeFolders = parsed.customFolders
             ?.mapNotNull { folder ->
@@ -142,6 +148,7 @@ class SessionStorage(context: Context) {
             accentPreset = parsed.accentPreset ?: AccentPreset.MATRIX_MINT,
             languageTag = parsed.languageTag ?: "",
             quickReactions = safeReactions,
+            doubleTapReaction = safeDoubleTapReaction,
             hiddenFilters = safeHidden,
             customFolders = safeFolders,
             notificationsEnabled = safeNotificationsEnabled,
@@ -227,7 +234,31 @@ class SessionStorage(context: Context) {
 
     fun loadE2eeStoreJson(): String? = prefs.getString(KEY_E2EE_STORE, null)
 
-    fun clearAll() {
+    fun saveMegolmArchiveJson(userId: String, json: String?) {
+        val key = megolmArchiveKey(userId)
+        prefs.edit().apply {
+            if (json == null) remove(key)
+            else putString(key, json)
+        }.apply()
+    }
+
+    fun loadMegolmArchiveJson(userId: String): String? =
+        prefs.getString(megolmArchiveKey(userId), null)
+
+    private fun megolmArchiveKey(userId: String): String {
+        val hash = MessageDigest.getInstance("SHA-256")
+            .digest(userId.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+            .take(24)
+        return "$KEY_MEGOLM_ARCHIVE_PREFIX$hash"
+    }
+
+    /**
+     * Clears the active login session and per-device crypto identity while preserving
+     * per-user archived Megolm room keys so re-logging into the same account does not
+     * permanently lose access to encrypted message history.
+     */
+    fun clearSession() {
         prefs.edit()
             .remove(KEY_SESSION)
             .remove(KEY_PENDING_SSO_SERVER)
@@ -236,6 +267,22 @@ class SessionStorage(context: Context) {
             .remove(KEY_DOWNLOADED_FILES)
             .remove(KEY_E2EE_STORE)
             .apply()
+        runCatching { cacheFile.delete() }
+        runCatching { File(appContext.filesDir, "local_avatars").deleteRecursively() }
+        runCatching { File(appContext.filesDir, "decrypted_media").deleteRecursively() }
+    }
+
+    fun clearAll() {
+        val archiveKeys = prefs.all.keys.filter { it.startsWith(KEY_MEGOLM_ARCHIVE_PREFIX) }
+        prefs.edit().apply {
+            remove(KEY_SESSION)
+            remove(KEY_PENDING_SSO_SERVER)
+            remove(KEY_LOCAL_AVATARS)
+            remove(KEY_LOCAL_ROOM_NAMES)
+            remove(KEY_DOWNLOADED_FILES)
+            remove(KEY_E2EE_STORE)
+            archiveKeys.forEach { remove(it) }
+        }.apply()
         runCatching { cacheFile.delete() }
         runCatching { File(appContext.filesDir, "local_avatars").deleteRecursively() }
         runCatching { File(appContext.filesDir, "decrypted_media").deleteRecursively() }
@@ -258,5 +305,6 @@ class SessionStorage(context: Context) {
         private const val KEY_LOCAL_ROOM_NAMES = "local_room_names"
         private const val KEY_DOWNLOADED_FILES = "downloaded_files"
         private const val KEY_E2EE_STORE = "e2ee_crypto_store"
+        private const val KEY_MEGOLM_ARCHIVE_PREFIX = "e2ee_megolm_archive_"
     }
 }

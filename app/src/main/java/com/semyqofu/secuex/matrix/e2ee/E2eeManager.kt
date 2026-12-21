@@ -4,6 +4,7 @@ import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.google.gson.reflect.TypeToken
 import com.semyqofu.secuex.matrix.MatrixApiClient
 import com.semyqofu.secuex.matrix.MatrixSession
 import com.semyqofu.secuex.matrix.SessionStorage
@@ -62,7 +63,7 @@ private data class SerializedOlmSession(
     val needsInitialRatchetSend: Boolean = false
 )
 
-private data class SerializedMegolmInbound(
+internal data class SerializedMegolmInbound(
     val roomId: String,
     val sessionId: String,
     val senderKey: String,
@@ -71,7 +72,27 @@ private data class SerializedMegolmInbound(
     val initialPartsB64: List<String>,
     val currentIndex: Int,
     val currentPartsB64: List<String>
-)
+) {
+    fun resetToInitial(): SerializedMegolmInbound = copy(
+        currentIndex = initialIndex,
+        currentPartsB64 = initialPartsB64.toList()
+    )
+}
+
+internal fun mergeMegolmInboundMaps(
+    target: MutableMap<String, SerializedMegolmInbound>,
+    source: Map<String, SerializedMegolmInbound>
+): Boolean {
+    var changed = false
+    for ((key, incoming) in source) {
+        val existing = target[key]
+        if (existing == null || incoming.initialIndex < existing.initialIndex) {
+            target[key] = incoming.resetToInitial()
+            changed = true
+        }
+    }
+    return changed
+}
 
 private data class SerializedMegolmOutbound(
     val roomId: String,
@@ -95,6 +116,19 @@ class E2eeManager(
 
     private val _status = MutableStateFlow(E2eeStatusSnapshot())
     val status: StateFlow<E2eeStatusSnapshot> = _status.asStateFlow()
+
+    suspend fun onLogout() {
+        mutex.withLock {
+            store?.let { active ->
+                if (active.inboundMegolm.isNotEmpty()) {
+                    saveInboundArchiveLocked(active.userId, active.inboundMegolm)
+                }
+            }
+            store = null
+        }
+        requestedKeyCooldownMs.clear()
+        _status.value = E2eeStatusSnapshot()
+    }
 
     suspend fun ensureInitializedAndUploadKeys(session: MatrixSession, forceUpload: Boolean = false): Result<Unit> =
         runCatching {
@@ -210,7 +244,7 @@ class E2eeManager(
                 }
             }
             if (changed) {
-                persistLocked(active)
+                persistLocked(active, archiveMegolm = addedRoomSessions.isNotEmpty())
             }
         }
 
@@ -383,7 +417,7 @@ class E2eeManager(
                         currentIndex = created.currentIndex,
                         currentParts = Array(4) { i -> created.currentParts[i].copyOf() }
                     ).toSerialized()
-                    persistLocked(active)
+                    persistLocked(active, archiveMegolm = true)
                 }
             Quad(existing, existing.sharedDeviceKeys.toSet(), active.identityPublicB64, active.signingPublicB64)
         }
@@ -660,27 +694,70 @@ class E2eeManager(
             if (it.userId == session.userId && it.deviceId == session.deviceId) return it
         }
         val savedJson = storage.loadE2eeStoreJson()
-        if (!savedJson.isNullOrBlank()) {
-            val parsed = runCatching { gson.fromJson(savedJson, SerializedE2eeStore::class.java) }.getOrNull()
-            if (parsed != null && parsed.userId == session.userId && parsed.deviceId == session.deviceId) {
-                store = parsed
-                emitStatusLocked(parsed)
-                return parsed
+        val parsed = if (!savedJson.isNullOrBlank()) {
+            runCatching { gson.fromJson(savedJson, SerializedE2eeStore::class.java) }.getOrNull()
+        } else null
+
+        if (parsed != null && parsed.userId == session.userId && parsed.deviceId == session.deviceId) {
+            val archived = loadInboundArchiveLocked(session.userId)
+            val mergedFromArchive = mergeMegolmInboundMaps(parsed.inboundMegolm, archived)
+            if (parsed.inboundMegolm.isNotEmpty()) {
+                saveInboundArchiveLocked(session.userId, parsed.inboundMegolm)
             }
+            store = parsed
+            if (mergedFromArchive) {
+                persistLocked(parsed, archiveMegolm = false)
+            } else {
+                emitStatusLocked(parsed)
+            }
+            return parsed
         }
+
+        // Preserve any inbound Megolm keys from a previous device store of the same user before rotating device identity
+        if (parsed != null && parsed.userId == session.userId && parsed.inboundMegolm.isNotEmpty()) {
+            saveInboundArchiveLocked(session.userId, parsed.inboundMegolm)
+        }
+
         val idPair = OlmCrypto.generateCurve25519KeyPair()
         val signPair = OlmCrypto.generateEd25519KeyPair()
+        val restoredInbound = mutableMapOf<String, SerializedMegolmInbound>()
+        val archived = loadInboundArchiveLocked(session.userId)
+        mergeMegolmInboundMaps(restoredInbound, archived)
+        if (restoredInbound.isNotEmpty()) {
+            Log.i("SecuexE2EE", "Restored ${restoredInbound.size} archived Megolm room keys for ${session.userId}")
+        }
         val created = SerializedE2eeStore(
             userId = session.userId,
             deviceId = session.deviceId,
             identityPrivateB64 = MatrixBase64.encode(idPair.privateKey),
             identityPublicB64 = idPair.publicBase64,
             signingPrivateB64 = MatrixBase64.encode(signPair.privateKey),
-            signingPublicB64 = signPair.publicBase64
+            signingPublicB64 = signPair.publicBase64,
+            inboundMegolm = restoredInbound
         )
         store = created
-        persistLocked(created)
+        persistLocked(created, archiveMegolm = false)
         return created
+    }
+
+    private fun loadInboundArchiveLocked(userId: String): Map<String, SerializedMegolmInbound> {
+        val raw = storage.loadMegolmArchiveJson(userId) ?: return emptyMap()
+        return runCatching {
+            val type = object : TypeToken<Map<String, SerializedMegolmInbound>>() {}.type
+            gson.fromJson<Map<String, SerializedMegolmInbound>>(raw, type) ?: emptyMap()
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun saveInboundArchiveLocked(
+        userId: String,
+        inboundMegolm: Map<String, SerializedMegolmInbound>
+    ) {
+        if (inboundMegolm.isEmpty()) return
+        val merged = loadInboundArchiveLocked(userId).toMutableMap()
+        val changed = mergeMegolmInboundMaps(merged, inboundMegolm)
+        if (changed) {
+            storage.saveMegolmArchiveJson(userId, gson.toJson(merged))
+        }
     }
 
     private fun buildKeyUploadPayloadLocked(
@@ -741,8 +818,11 @@ class E2eeManager(
         return root
     }
 
-    private fun persistLocked(active: SerializedE2eeStore) {
+    private fun persistLocked(active: SerializedE2eeStore, archiveMegolm: Boolean = false) {
         storage.saveE2eeStoreJson(gson.toJson(active))
+        if (archiveMegolm) {
+            saveInboundArchiveLocked(active.userId, active.inboundMegolm)
+        }
         emitStatusLocked(active)
     }
 

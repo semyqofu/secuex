@@ -1,11 +1,14 @@
 package com.semyqofu.secuex.ui.screens
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.OpenableColumns
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -37,6 +40,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
@@ -45,6 +49,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -92,7 +97,10 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.VideoFile
@@ -115,9 +123,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -139,6 +150,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -158,14 +170,22 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import com.semyqofu.secuex.R
+import com.semyqofu.secuex.matrix.DEFAULT_DOUBLE_TAP_REACTION
 import com.semyqofu.secuex.matrix.DEFAULT_QUICK_REACTIONS
 import com.semyqofu.secuex.matrix.DEFAULT_SCROLL_HAPTIC_STEP_DP
 import com.semyqofu.secuex.matrix.DeliveryStatus
 import com.semyqofu.secuex.matrix.MAX_SCROLL_HAPTIC_STEP_DP
 import com.semyqofu.secuex.matrix.MIN_SCROLL_HAPTIC_STEP_DP
+import com.semyqofu.secuex.matrix.MessageReaction
 import com.semyqofu.secuex.matrix.MxcUrlResolver
 import com.semyqofu.secuex.matrix.RoomStateData
 import com.semyqofu.secuex.matrix.TimelineMessage
+import com.semyqofu.secuex.ui.audio.VoiceAudioPlayer
+import com.semyqofu.secuex.ui.audio.VoicePlaybackState
+import com.semyqofu.secuex.ui.audio.VoiceRecorder
+import com.semyqofu.secuex.ui.audio.VoiceRecordingResult
+import com.semyqofu.secuex.ui.audio.formatVoiceDuration
+import com.semyqofu.secuex.ui.audio.normalizeWaveformForDisplay
 import com.semyqofu.secuex.ui.components.AvatarShapeKind
 import com.semyqofu.secuex.ui.components.ExpressiveMediaViewer
 import com.semyqofu.secuex.ui.components.MediaGalleryItem
@@ -174,8 +194,11 @@ import com.semyqofu.secuex.ui.components.formatDateDivider
 import com.semyqofu.secuex.ui.components.formatMessageTime
 import com.semyqofu.secuex.ui.components.senderAccentColor
 import com.semyqofu.secuex.ui.haptics.LocalSecuexHaptics
+import com.semyqofu.secuex.ui.haptics.rememberScrollHapticConnection
 import com.semyqofu.secuex.ui.theme.SecuexSpacing
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.Calendar
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -190,6 +213,7 @@ fun ChatTimelineScreen(
     localRoomAvatarPath: String? = null,
     downloadedFileKeys: Set<String> = emptySet(),
     quickReactions: List<String> = DEFAULT_QUICK_REACTIONS,
+    doubleTapReaction: String = DEFAULT_DOUBLE_TAP_REACTION,
     scrollHapticsEnabled: Boolean = true,
     scrollHapticStepDp: Int = DEFAULT_SCROLL_HAPTIC_STEP_DP,
     replyingTo: TimelineMessage?,
@@ -209,6 +233,8 @@ fun ChatTimelineScreen(
     onToggleReaction: (TimelineMessage, String) -> Unit,
     onPickImage: (Uri, String?) -> Unit,
     onPickFile: (Uri, String?) -> Unit = { _, _ -> },
+    onSendVoice: (VoiceRecordingResult) -> Unit = {},
+    onResolveAudioFile: suspend (TimelineMessage) -> File? = { null },
     onDownloadFile: (TimelineMessage) -> Unit = {},
     onForceSaveFile: (TimelineMessage) -> Unit = onDownloadFile,
     onOpenFile: (TimelineMessage) -> Unit = {},
@@ -219,65 +245,16 @@ fun ChatTimelineScreen(
     val context = LocalContext.current
     val haptics = LocalSecuexHaptics.current
     val scrollDensity = LocalDensity.current
-    val clampedStepDp = scrollHapticStepDp.coerceIn(MIN_SCROLL_HAPTIC_STEP_DP, MAX_SCROLL_HAPTIC_STEP_DP)
-    val scrollDetentStepPx = with(scrollDensity) { clampedStepDp.dp.toPx() }
-    val scrollHapticConnection = remember(haptics, scrollHapticsEnabled, scrollDetentStepPx) {
-        object : NestedScrollConnection {
-            private var accumulatedPx = 0f
-            private var lastDirection = 0f
-            private var lastFrameMs = 0L
-            private var userInitiatedScroll = false
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                if (!scrollHapticsEnabled || !haptics.enabled) return Offset.Zero
-                val dy = consumed.y
-                if (abs(dy) < 0.5f) return Offset.Zero
-
-                if (source == NestedScrollSource.UserInput) {
-                    userInitiatedScroll = true
-                } else if (!userInitiatedScroll) {
-                    return Offset.Zero
-                }
-
-                val dir = if (dy > 0f) 1f else -1f
-                if (lastDirection != 0f && dir != lastDirection) {
-                    accumulatedPx = 0f
-                }
-                lastDirection = dir
-
-                val nowMs = SystemClock.elapsedRealtime()
-                val dtMs = (nowMs - lastFrameMs).coerceIn(8L, 120L)
-                lastFrameMs = nowMs
-
-                // Velocity-coupled amplitude; position-based step naturally slows ticks as fling decelerates
-                val speedPxPerSec = abs(dy) / (dtMs / 1000f)
-                val velocityFactor = ((speedPxPerSec - 220f) / 3_600f).coerceIn(0f, 1f)
-
-                accumulatedPx += abs(dy)
-                if (accumulatedPx >= scrollDetentStepPx) {
-                    accumulatedPx %= scrollDetentStepPx
-                    haptics.scrollTick(velocityFactor = velocityFactor)
-                }
-                return Offset.Zero
-            }
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                accumulatedPx = 0f
-                lastDirection = 0f
-                userInitiatedScroll = false
-                return Velocity.Zero
-            }
-        }
-    }
+    val scrollHapticConnection = rememberScrollHapticConnection(
+        enabled = scrollHapticsEnabled,
+        stepDp = scrollHapticStepDp
+    )
     var draft by remember(roomData.summary.roomId) { mutableStateOf("") }
     var pendingAttachment by remember(roomData.summary.roomId) { mutableStateOf<PendingComposerAttachment?>(null) }
     var showAttachMenu by remember { mutableStateOf(false) }
     var actionTargetMessage by remember { mutableStateOf<TimelineMessage?>(null) }
     var selectedGalleryEventId by remember { mutableStateOf<String?>(null) }
+    var bottomDockHeightPx by remember { mutableStateOf(0) }
 
     LaunchedEffect(editingMessage?.eventId) {
         if (editingMessage != null) {
@@ -333,6 +310,93 @@ fun ChatTimelineScreen(
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
+    val voiceRecorder = remember(context) { VoiceRecorder(context) }
+    val voicePlayer = remember(coroutineScope) { VoiceAudioPlayer(coroutineScope) }
+    val voicePlaybackState by voicePlayer.state.collectAsState()
+    var isRecordingVoice by remember { mutableStateOf(false) }
+    var recordingElapsedMs by remember { mutableStateOf(0L) }
+    val liveAmplitudes = remember { mutableStateListOf<Float>() }
+
+    DisposableEffect(roomData.summary.roomId) {
+        onDispose {
+            voiceRecorder.cancel()
+            voicePlayer.release()
+        }
+    }
+
+    LaunchedEffect(isRecordingVoice) {
+        if (isRecordingVoice) {
+            liveAmplitudes.clear()
+            while (isRecordingVoice) {
+                recordingElapsedMs = voiceRecorder.elapsedMs()
+                val amp = voiceRecorder.sampleAmplitude()
+                liveAmplitudes.add(amp)
+                if (liveAmplitudes.size > 24) {
+                    liveAmplitudes.removeAt(0)
+                }
+                delay(80L)
+            }
+        }
+    }
+
+    val startVoiceRecording: () -> Unit = {
+        showAttachMenu = false
+        voicePlayer.stop()
+        voiceRecorder.start()
+            .onSuccess {
+                haptics.attachToggle(opening = true)
+                recordingElapsedMs = 0L
+                isRecordingVoice = true
+            }
+            .onFailure {
+                haptics.error()
+                onFeedbackMessage(context.getString(R.string.voice_record_failed))
+            }
+    }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            startVoiceRecording()
+        } else {
+            onFeedbackMessage(context.getString(R.string.voice_permission_required))
+        }
+    }
+
+    BackHandler(enabled = isRecordingVoice) {
+        voiceRecorder.cancel()
+        isRecordingVoice = false
+        haptics.tick()
+    }
+
+    val handleVoicePlayPause: (TimelineMessage) -> Unit = { msg ->
+        val key = msg.localTxnId ?: msg.eventId
+        val curr = voicePlaybackState
+        if (curr.activeEventId == key) {
+            haptics.tick()
+            coroutineScope.launch {
+                val resolved = onResolveAudioFile(msg)
+                if (resolved != null) {
+                    voicePlayer.togglePlayPause(key, resolved)
+                }
+            }
+        } else {
+            haptics.click()
+            voicePlayer.setLoading(key)
+            coroutineScope.launch {
+                val resolved = onResolveAudioFile(msg)
+                if (resolved != null) {
+                    voicePlayer.togglePlayPause(key, resolved)
+                } else {
+                    voicePlayer.setLoading(null)
+                    haptics.error()
+                    onFeedbackMessage(context.getString(R.string.voice_play_failed))
+                }
+            }
+        }
+    }
+
     val showScrollToBottom by remember {
         derivedStateOf { listState.firstVisibleItemIndex > 1 }
     }
@@ -354,6 +418,11 @@ fun ChatTimelineScreen(
             .imePadding()
             .nestedScroll(scrollHapticConnection)
     ) {
+        val measuredBottomDockDp = with(scrollDensity) { bottomDockHeightPx.toDp() }
+        val timelineBottomPadding = maxOf(
+            navBarBottom + 96.dp,
+            navBarBottom + SecuexSpacing.sm + measuredBottomDockDp + 10.dp
+        )
         // Edge-to-edge Timeline scrolling underneath both floating pills
         LazyColumn(
             state = listState,
@@ -363,7 +432,7 @@ fun ChatTimelineScreen(
                 start = SecuexSpacing.md,
                 end = SecuexSpacing.md,
                 top = statusBarTop + 88.dp,
-                bottom = navBarBottom + 96.dp
+                bottom = timelineBottomPadding
             )
         ) {
             itemsIndexed(
@@ -420,6 +489,12 @@ fun ChatTimelineScreen(
                             haptics.longPress()
                             actionTargetMessage = msg
                         },
+                        onDoubleTap = {
+                            if (msg.msgType != "m.redacted") {
+                                haptics.reaction()
+                                onToggleReaction(msg, doubleTapReaction)
+                            }
+                        },
                         onSwipeReply = { onSetReply(msg) },
                         onReactionTap = { emoji ->
                             haptics.reaction()
@@ -429,7 +504,16 @@ fun ChatTimelineScreen(
                         onImageClick = {
                             selectedGalleryEventId = msg.localTxnId ?: msg.eventId
                         },
-                        onFileClick = { onDownloadFile(msg) }
+                        onFileClick = { onDownloadFile(msg) },
+                        voicePlaybackState = voicePlaybackState,
+                        onVoicePlayPause = { handleVoicePlayPause(msg) },
+                        onVoiceSeek = { fraction ->
+                            voicePlayer.seekTo(msg.localTxnId ?: msg.eventId, fraction)
+                        },
+                        onVoiceCycleSpeed = {
+                            haptics.tick()
+                            voicePlayer.cycleSpeed()
+                        }
                     )
                 }
             }
@@ -445,7 +529,10 @@ fun ChatTimelineScreen(
                         if (isLoadingOlder) {
                             LinearWavyProgressIndicator(modifier = Modifier.width(160.dp))
                         } else {
-                            FilledTonalButton(onClick = onLoadOlder) {
+                            FilledTonalButton(onClick = {
+                                haptics.click()
+                                onLoadOlder()
+                            }) {
                                 Text(stringResource(R.string.timeline_load_older))
                             }
                         }
@@ -514,7 +601,10 @@ fun ChatTimelineScreen(
                     horizontalArrangement = Arrangement.spacedBy(SecuexSpacing.xs)
                 ) {
                     if (showBackButton) {
-                        IconButton(onClick = onBack) {
+                        IconButton(onClick = {
+                            haptics.tick()
+                            onBack()
+                        }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = stringResource(R.string.action_back)
@@ -527,7 +617,10 @@ fun ChatTimelineScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clip(CircleShape)
-                            .clickable(onClick = onOpenRoomInfo)
+                            .clickable {
+                                haptics.click()
+                                onOpenRoomInfo()
+                            }
                             .padding(vertical = 2.dp)
                     ) {
                         SecuexAvatar(
@@ -577,7 +670,10 @@ fun ChatTimelineScreen(
                             )
                         }
                     }
-                    IconButton(onClick = onOpenRoomInfo) {
+                    IconButton(onClick = {
+                        haptics.click()
+                        onOpenRoomInfo()
+                    }) {
                         Icon(Icons.Rounded.Info, contentDescription = stringResource(R.string.timeline_room_info))
                     }
                 }
@@ -664,6 +760,14 @@ fun ChatTimelineScreen(
                 }
             }
 
+            // Measured inner dock (typing pill + reply/edit/attach banners + composer)
+            // keeps LazyColumn bottom clearance exact so nothing overlaps the latest message.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { bottomDockHeightPx = it.height },
+                verticalArrangement = Arrangement.spacedBy(SecuexSpacing.xs)
+            ) {
             // Typing Indicator Pill
             AnimatedVisibility(
                 visible = summary.typingUserIds.isNotEmpty(),
@@ -1013,20 +1117,56 @@ fun ChatTimelineScreen(
                 }
             }
 
-            // Floating Pill Composer
+            // Floating Pill Composer (morphs into M3E live voice recorder)
             Surface(
                 shape = RoundedCornerShape(30.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = if (isRecordingVoice) {
+                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
                 tonalElevation = 4.dp,
                 shadowElevation = 4.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                AnimatedContent(
+                    targetState = isRecordingVoice,
+                    transitionSpec = {
+                        fadeIn(tween(150)) togetherWith fadeOut(tween(120))
+                    },
+                    label = "composerModeMorph"
+                ) { recording ->
+                    if (recording) {
+                        VoiceRecordingBar(
+                            elapsedMs = recordingElapsedMs,
+                            amplitudes = liveAmplitudes,
+                            onCancel = {
+                                haptics.tick()
+                                voiceRecorder.cancel()
+                                isRecordingVoice = false
+                            },
+                            onSend = {
+                                val result = voiceRecorder.stopAndFinalize()
+                                isRecordingVoice = false
+                                if (result != null) {
+                                    haptics.messageSent()
+                                    onSendVoice(result)
+                                    coroutineScope.launch {
+                                        listState.animateScrollToItem(0)
+                                    }
+                                } else {
+                                    haptics.error()
+                                    onFeedbackMessage(context.getString(R.string.voice_too_short))
+                                }
+                            }
+                        )
+                    } else {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val attachBg by animateColorAsState(
                         targetValue = if (showAttachMenu) {
@@ -1052,36 +1192,41 @@ fun ChatTimelineScreen(
                         ),
                         label = "attachBtnScale"
                     )
-                    Surface(
-                        onClick = {
-                            val opening = !showAttachMenu
-                            haptics.attachToggle(opening)
-                            showAttachMenu = opening
-                        },
-                        enabled = !isUploadingMedia,
-                        shape = MaterialShapes.Cookie4Sided.toShape(),
-                        color = attachBg,
-                        contentColor = attachFg,
-                        shadowElevation = 0.dp,
-                        modifier = Modifier
-                            .padding(start = 2.dp, bottom = 1.dp)
-                            .size(42.dp)
-                            .scale(attachScale)
+                    Box(
+                        modifier = Modifier.size(48.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            AnimatedContent(
-                                targetState = showAttachMenu,
-                                transitionSpec = {
-                                    (scaleIn(initialScale = 0.55f) + fadeIn(tween(150))) togetherWith
-                                        (scaleOut(targetScale = 0.55f) + fadeOut(tween(120)))
-                                },
-                                label = "attachIconMorph"
-                            ) { open ->
-                                Icon(
-                                    imageVector = if (open) Icons.Rounded.Close else Icons.Rounded.AttachFile,
-                                    contentDescription = stringResource(R.string.timeline_attach),
-                                    modifier = Modifier.size(21.dp)
-                                )
+                        val attachShape = MaterialShapes.Cookie4Sided.toShape()
+                        Surface(
+                            shape = attachShape,
+                            color = attachBg,
+                            contentColor = attachFg,
+                            shadowElevation = 0.dp,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .scale(attachScale)
+                                .clip(attachShape)
+                                .clickable(enabled = !isUploadingMedia) {
+                                    val opening = !showAttachMenu
+                                    haptics.attachToggle(opening)
+                                    showAttachMenu = opening
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                AnimatedContent(
+                                    targetState = showAttachMenu,
+                                    transitionSpec = {
+                                        (scaleIn(initialScale = 0.55f) + fadeIn(tween(150))) togetherWith
+                                            (scaleOut(targetScale = 0.55f) + fadeOut(tween(120)))
+                                    },
+                                    label = "attachIconMorph"
+                                ) { open ->
+                                    Icon(
+                                        imageVector = if (open) Icons.Rounded.Close else Icons.Rounded.AttachFile,
+                                        contentDescription = stringResource(R.string.timeline_attach),
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -1089,8 +1234,8 @@ fun ChatTimelineScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 42.dp, max = 140.dp)
-                            .padding(vertical = 9.dp, horizontal = 4.dp),
+                            .heightIn(min = 48.dp, max = 140.dp)
+                            .padding(vertical = 10.dp, horizontal = 2.dp),
                         contentAlignment = Alignment.CenterStart
                     ) {
                         if (draft.isEmpty()) {
@@ -1126,8 +1271,9 @@ fun ChatTimelineScreen(
                     }
 
                     val canSend = draft.isNotBlank() || pendingAttachment != null
+                    val showMic = !canSend && editingMessage == null
                     val sendScale by animateFloatAsState(
-                        targetValue = if (canSend) 1f else 0.9f,
+                        targetValue = if (canSend || showMic) 1f else 0.9f,
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
                             stiffness = Spring.StiffnessMedium
@@ -1135,24 +1281,36 @@ fun ChatTimelineScreen(
                         label = "sendBtnScale"
                     )
                     val sendBg by animateColorAsState(
-                        targetValue = if (canSend) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        targetValue = when {
+                            canSend -> MaterialTheme.colorScheme.primary
+                            showMic -> MaterialTheme.colorScheme.secondaryContainer
+                            else -> MaterialTheme.colorScheme.surfaceContainerHighest
                         },
                         label = "sendBtnColor"
                     )
                     val sendFg by animateColorAsState(
-                        targetValue = if (canSend) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        targetValue = when {
+                            canSend -> MaterialTheme.colorScheme.onPrimary
+                            showMic -> MaterialTheme.colorScheme.onSecondaryContainer
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         },
                         label = "sendBtnFg"
                     )
 
                     FilledIconButton(
                         onClick = {
+                            if (showMic) {
+                                val granted = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.RECORD_AUDIO
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (granted) {
+                                    startVoiceRecording()
+                                } else {
+                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                                return@FilledIconButton
+                            }
                             haptics.messageSent()
                             val chosen = pendingAttachment
                             val editTarget = editingMessage
@@ -1175,7 +1333,7 @@ fun ChatTimelineScreen(
                                 listState.animateScrollToItem(0)
                             }
                         },
-                        enabled = canSend,
+                        enabled = (canSend || showMic) && !isUploadingMedia,
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = sendBg,
                             contentColor = sendFg,
@@ -1184,12 +1342,24 @@ fun ChatTimelineScreen(
                         ),
                         modifier = Modifier.scale(sendScale)
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = "Send"
-                        )
+                        AnimatedContent(
+                            targetState = showMic,
+                            transitionSpec = {
+                                (scaleIn(initialScale = 0.6f) + fadeIn(tween(120))) togetherWith
+                                    (scaleOut(targetScale = 0.6f) + fadeOut(tween(100)))
+                            },
+                            label = "sendMicMorph"
+                        ) { isMic ->
+                            Icon(
+                                imageVector = if (isMic) Icons.Rounded.Mic else Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = if (isMic) stringResource(R.string.voice_record_action) else "Send"
+                            )
+                        }
                     }
                 }
+                    }
+                }
+            }
             }
         }
     }
@@ -1509,6 +1679,11 @@ private fun TypingIndicatorPill(
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+        ),
+        shadowElevation = 0.dp,
         modifier = modifier
     ) {
         Row(
@@ -1531,7 +1706,9 @@ private fun TypingIndicatorPill(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -1573,11 +1750,16 @@ private fun MessageBubbleRow(
     groupedTop: Boolean,
     groupedBottom: Boolean,
     onLongClick: () -> Unit,
+    onDoubleTap: () -> Unit = {},
     onSwipeReply: () -> Unit,
     onReactionTap: (String) -> Unit,
     onRetry: () -> Unit,
     onImageClick: () -> Unit,
-    onFileClick: () -> Unit
+    onFileClick: () -> Unit,
+    voicePlaybackState: VoicePlaybackState = VoicePlaybackState(),
+    onVoicePlayPause: () -> Unit = {},
+    onVoiceSeek: (Float) -> Unit = {},
+    onVoiceCycleSpeed: () -> Unit = {}
 ) {
     val outerCorner = 22.dp
     val innerCorner = 6.dp
@@ -1768,28 +1950,36 @@ private fun MessageBubbleRow(
                         onClick = {
                             if (message.deliveryStatus == DeliveryStatus.FAILED) {
                                 onRetry()
-                            } else {
-                                onLongClick()
                             }
                         },
+                        onDoubleClick = onDoubleTap,
                         onLongClick = onLongClick
                     )
             ) {
                 val isCompactShortText = !hasImage &&
                     message.msgType == "m.text" &&
                     message.replyToEventId == null &&
+                    message.reactions.isEmpty() &&
                     message.body.length <= 24 &&
                     !message.body.contains('\n')
 
                 Column(
-                    modifier = Modifier.padding(
-                        horizontal = if (hasImage) 3.dp else 12.dp,
-                        vertical = when {
-                            hasImage -> 3.dp
-                            isCompactShortText -> 7.dp
-                            else -> 9.dp
-                        }
-                    ),
+                    modifier = Modifier
+                        .then(
+                            if (message.reactions.isNotEmpty() && !hasImage) {
+                                Modifier.width(IntrinsicSize.Max)
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .padding(
+                            horizontal = if (hasImage) 3.dp else 12.dp,
+                            vertical = when {
+                                hasImage -> 3.dp
+                                isCompactShortText -> 7.dp
+                                else -> 9.dp
+                            }
+                        ),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     // Quoted Reply Block
@@ -1950,7 +2140,75 @@ private fun MessageBubbleRow(
                                 color = textColor
                             )
                         }
-                    } else if (!hasImage && (message.msgType == "m.file" || message.msgType == "m.video" || message.msgType == "m.audio")) {
+                    } else if (!hasImage && message.msgType == "m.audio") {
+                        val trackKey = message.localTxnId ?: message.eventId
+                        val isActiveTrack = voicePlaybackState.activeEventId == trackKey
+                        val isLoadingTrack = voicePlaybackState.loadingEventId == trackKey
+                        val isPlayingTrack = isActiveTrack && voicePlaybackState.isPlaying
+                        val displayDurationMs = if (isActiveTrack && voicePlaybackState.durationMs > 0L) {
+                            voicePlaybackState.durationMs
+                        } else {
+                            message.audioDurationMs ?: 0L
+                        }
+                        val progress = if (isActiveTrack && displayDurationMs > 0L) {
+                            (voicePlaybackState.positionMs.toFloat() / displayDurationMs.toFloat()).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                        val bars = remember(message.eventId, message.audioWaveform) {
+                            normalizeWaveformForDisplay(message.audioWaveform, trackKey)
+                        }
+                        VoiceMessageBubbleContent(
+                            isMine = isMine,
+                            textColor = textColor,
+                            bars = bars,
+                            progress = progress,
+                            isPlaying = isPlayingTrack,
+                            isLoading = isLoadingTrack || message.deliveryStatus == DeliveryStatus.SENDING,
+                            isActive = isActiveTrack,
+                            currentTimeLabel = if (isActiveTrack) {
+                                formatVoiceDuration(voicePlaybackState.positionMs)
+                            } else if (displayDurationMs > 0L) {
+                                formatVoiceDuration(displayDurationMs)
+                            } else {
+                                stringResource(R.string.voice_message_label)
+                            },
+                            speed = voicePlaybackState.speed,
+                            onPlayPause = onVoicePlayPause,
+                            onSeek = onVoiceSeek,
+                            onCycleSpeed = onVoiceCycleSpeed
+                        )
+                        if (message.reactions.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 0.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                ReactionChipsInsideBubble(
+                                    reactions = message.reactions,
+                                    isMine = isMine,
+                                    onReactionTap = onReactionTap,
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .padding(end = 10.dp)
+                                )
+                                MessageMetadataFooter(
+                                    message = message,
+                                    isMine = isMine,
+                                    textColor = textColor
+                                )
+                            }
+                        } else {
+                            MessageMetadataFooter(
+                                message = message,
+                                isMine = isMine,
+                                textColor = textColor,
+                                modifier = Modifier.align(Alignment.End)
+                            )
+                        }
+                    } else if (!hasImage && (message.msgType == "m.file" || message.msgType == "m.video")) {
                         val displayFilename = message.mediaFilename?.takeIf { it.isNotBlank() } ?: message.body
                         val subtitleParts = buildList {
                             val ext = displayFilename.substringAfterLast('.', "")
@@ -1967,6 +2225,7 @@ private fun MessageBubbleRow(
                                 .clip(RoundedCornerShape(16.dp))
                                 .combinedClickable(
                                     onClick = onFileClick,
+                                    onDoubleClick = onDoubleTap,
                                     onLongClick = onLongClick
                                 )
                         ) {
@@ -2041,12 +2300,36 @@ private fun MessageBubbleRow(
                                 }
                             }
                         }
-                        MessageMetadataFooter(
-                            message = message,
-                            isMine = isMine,
-                            textColor = textColor,
-                            modifier = Modifier.align(Alignment.End)
-                        )
+                        if (message.reactions.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 0.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                ReactionChipsInsideBubble(
+                                    reactions = message.reactions,
+                                    isMine = isMine,
+                                    onReactionTap = onReactionTap,
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .padding(end = 10.dp)
+                                )
+                                MessageMetadataFooter(
+                                    message = message,
+                                    isMine = isMine,
+                                    textColor = textColor
+                                )
+                            }
+                        } else {
+                            MessageMetadataFooter(
+                                message = message,
+                                isMine = isMine,
+                                textColor = textColor,
+                                modifier = Modifier.align(Alignment.End)
+                            )
+                        }
                     } else if (!hasImage || showImageCaption) {
                         val linkColor = if (isMine) {
                             MaterialTheme.colorScheme.primary
@@ -2085,56 +2368,54 @@ private fun MessageBubbleRow(
                                 color = textColor,
                                 modifier = Modifier.padding(horizontal = if (hasImage) 8.dp else 0.dp)
                             )
-                            MessageMetadataFooter(
-                                message = message,
-                                isMine = isMine,
-                                textColor = textColor,
-                                modifier = Modifier
-                                    .align(Alignment.End)
-                                    .padding(
-                                        horizontal = if (hasImage) 8.dp else 0.dp,
-                                        vertical = if (hasImage) 2.dp else 0.dp
+                            if (message.reactions.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            start = if (hasImage) 8.dp else 0.dp,
+                                            end = if (hasImage) 8.dp else 0.dp,
+                                            top = 0.dp,
+                                            bottom = if (hasImage) 3.dp else 0.dp
+                                        ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    ReactionChipsInsideBubble(
+                                        reactions = message.reactions,
+                                        isMine = isMine,
+                                        onReactionTap = onReactionTap,
+                                        modifier = Modifier
+                                            .weight(1f, fill = false)
+                                            .padding(end = 10.dp)
                                     )
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Reaction pills
-            if (message.reactions.isNotEmpty()) {
-                FlowRow(
-                    modifier = Modifier.padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    message.reactions.forEach { reaction ->
-                        Surface(
-                            onClick = { onReactionTap(reaction.emoji) },
-                            shape = CircleShape,
-                            color = if (reaction.reactedByMe) {
-                                MaterialTheme.colorScheme.secondaryContainer
+                                    MessageMetadataFooter(
+                                        message = message,
+                                        isMine = isMine,
+                                        textColor = textColor
+                                    )
+                                }
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Text(text = reaction.emoji, style = MaterialTheme.typography.labelMedium)
-                                Text(
-                                    text = reaction.count.toString(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (reaction.reactedByMe) {
-                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
+                                MessageMetadataFooter(
+                                    message = message,
+                                    isMine = isMine,
+                                    textColor = textColor,
+                                    modifier = Modifier
+                                        .align(Alignment.End)
+                                        .padding(
+                                            horizontal = if (hasImage) 8.dp else 0.dp,
+                                            vertical = if (hasImage) 2.dp else 0.dp
+                                        )
                                 )
                             }
                         }
+                    } else if (message.reactions.isNotEmpty()) {
+                        ReactionChipsInsideBubble(
+                            reactions = message.reactions,
+                            isMine = isMine,
+                            onReactionTap = onReactionTap,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                        )
                     }
                 }
             }
@@ -2254,6 +2535,287 @@ private data class PendingComposerAttachment(
     val name: String,
     val sizeBytes: Long?
 )
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReactionChipsInsideBubble(
+    reactions: List<MessageReaction>,
+    isMine: Boolean,
+    onReactionTap: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        reactions.forEach { reaction ->
+            val chipColor = when {
+                reaction.reactedByMe -> MaterialTheme.colorScheme.primary
+                isMine -> MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
+                else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+            }
+            val countColor = when {
+                reaction.reactedByMe -> MaterialTheme.colorScheme.onPrimary
+                isMine -> MaterialTheme.colorScheme.onPrimaryContainer
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            Surface(
+                shape = CircleShape,
+                color = chipColor,
+                border = BorderStroke(
+                    width = 0.8.dp,
+                    color = if (reaction.reactedByMe) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    }
+                ),
+                shadowElevation = 0.dp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onReactionTap(reaction.emoji) }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(text = reaction.emoji, style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        text = reaction.count.toString(),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = countColor
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun VoiceRecordingBar(
+    elapsedMs: Long,
+    amplitudes: List<Float>,
+    onCancel: () -> Unit,
+    onSend: () -> Unit
+) {
+    val pulseTransition = rememberInfiniteTransition(label = "recPulse")
+    val dotAlpha by pulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 600, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "recDotAlpha"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        IconButton(onClick = onCancel) {
+            Icon(
+                imageVector = Icons.Rounded.DeleteOutline,
+                contentDescription = stringResource(R.string.voice_cancel),
+                tint = MaterialTheme.colorScheme.error
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .alpha(dotAlpha)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.error)
+            )
+            Text(
+                text = formatVoiceDuration(elapsedMs),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(28.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val padded = if (amplitudes.size < 20) {
+                List(20 - amplitudes.size) { 0.1f } + amplitudes
+            } else {
+                amplitudes.takeLast(20)
+            }
+            padded.forEach { amp ->
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height((4f + 22f * amp.coerceIn(0.08f, 1f)).dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+            }
+        }
+        FilledIconButton(
+            onClick = onSend,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.Send,
+                contentDescription = "Send"
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun VoiceMessageBubbleContent(
+    isMine: Boolean,
+    textColor: Color,
+    bars: List<Float>,
+    progress: Float,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    isActive: Boolean,
+    currentTimeLabel: String,
+    speed: Float,
+    onPlayPause: () -> Unit,
+    onSeek: (Float) -> Unit,
+    onCycleSpeed: () -> Unit
+) {
+    val activeBarColor = if (isMine) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    val inactiveBarColor = textColor.copy(alpha = 0.25f)
+    val playBtnColor = if (isPlaying) {
+        MaterialTheme.colorScheme.primary
+    } else if (isMine) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val playBtnContent = if (isPlaying || isMine) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
+    val playShape = if (isPlaying) MaterialShapes.Cookie9Sided.toShape() else CircleShape
+
+    Row(
+        modifier = Modifier
+            .widthIn(min = 210.dp, max = 276.dp)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Surface(
+            shape = playShape,
+            color = playBtnColor,
+            contentColor = playBtnContent,
+            shadowElevation = 0.dp,
+            modifier = Modifier
+                .size(44.dp)
+                .clip(playShape)
+                .clickable(enabled = !isLoading, onClick = onPlayPause)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                if (isLoading) {
+                    ContainedLoadingIndicator(modifier = Modifier.size(26.dp))
+                } else {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = stringResource(
+                            if (isPlaying) R.string.voice_pause else R.string.voice_play
+                        ),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .pointerInput(bars.size, isActive) {
+                        detectTapGestures { offset ->
+                            if (isActive && size.width > 0) {
+                                onSeek((offset.x / size.width.toFloat()).coerceIn(0f, 1f))
+                            } else {
+                                onPlayPause()
+                            }
+                        }
+                    },
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                bars.forEachIndexed { idx, value ->
+                    val barFrac = (idx.toFloat() + 0.5f) / bars.size.coerceAtLeast(1).toFloat()
+                    val played = isActive && barFrac <= progress
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height((4f + 22f * value.coerceIn(0.14f, 1f)).dp)
+                            .clip(CircleShape)
+                            .background(if (played) activeBarColor else inactiveBarColor)
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = currentTimeLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                    color = textColor.copy(alpha = 0.78f),
+                    maxLines = 1
+                )
+                if (isActive) {
+                    val speedText = when {
+                        speed < 1.25f -> "1×"
+                        speed < 1.75f -> "1.5×"
+                        else -> "2×"
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = textColor.copy(alpha = 0.14f),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onCycleSpeed)
+                    ) {
+                        Text(
+                            text = speedText,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = textColor,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 private fun readUriMetadata(context: Context, uri: Uri): Pair<String?, Long?> {
     var name: String? = null

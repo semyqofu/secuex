@@ -68,7 +68,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -78,6 +81,9 @@ import androidx.compose.ui.unit.dp
 import com.semyqofu.secuex.AuthMode
 import com.semyqofu.secuex.LoginUiState
 import com.semyqofu.secuex.R
+import com.semyqofu.secuex.matrix.DEFAULT_SCROLL_HAPTIC_STEP_DP
+import com.semyqofu.secuex.ui.haptics.LocalSecuexHaptics
+import com.semyqofu.secuex.ui.haptics.rememberScrollHapticConnection
 import com.semyqofu.secuex.ui.theme.SecuexSpacing
 import kotlinx.coroutines.launch
 
@@ -95,9 +101,16 @@ fun LoginScreen(
     onSignIn: () -> Unit,
     onRegister: () -> Unit,
     onPrepareSsoUrl: suspend () -> String,
-    onDemoMode: () -> Unit
+    onDemoMode: () -> Unit,
+    scrollHapticsEnabled: Boolean = true,
+    scrollHapticStepDp: Int = DEFAULT_SCROLL_HAPTIC_STEP_DP
 ) {
     val context = LocalContext.current
+    val haptics = LocalSecuexHaptics.current
+    val scrollHapticConnection = rememberScrollHapticConnection(
+        enabled = scrollHapticsEnabled,
+        stepDp = scrollHapticStepDp
+    )
     val scope = rememberCoroutineScope()
     var passwordVisible by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -131,6 +144,7 @@ fun LoginScreen(
                 modifier = Modifier
                     .widthIn(max = 520.dp)
                     .fillMaxWidth()
+                    .nestedScroll(scrollHapticConnection)
                     .verticalScroll(scrollState)
                     .padding(horizontal = SecuexSpacing.lg, vertical = SecuexSpacing.md),
                 verticalArrangement = Arrangement.spacedBy(SecuexSpacing.md)
@@ -157,10 +171,11 @@ fun LoginScreen(
                                     .clip(MaterialShapes.Cookie9Sided.toShape())
                                     .background(MaterialTheme.colorScheme.primary)
                             )
-                            Text(
-                                text = "S",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onPrimary
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_launcher_monochrome),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(64.dp)
                             )
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -202,7 +217,10 @@ fun LoginScreen(
                                 val selected = state.serverInput.equals(preset, ignoreCase = true)
                                 FilterChip(
                                     selected = selected,
-                                    onClick = { onServerChanged(preset) },
+                                    onClick = {
+                                        haptics.tick()
+                                        onServerChanged(preset)
+                                    },
                                     label = { Text(preset) }
                                 )
                             }
@@ -218,7 +236,10 @@ fun LoginScreen(
                             },
                             trailingIcon = {
                                 TextButton(
-                                    onClick = onProbeServer,
+                                    onClick = {
+                                        haptics.click()
+                                        onProbeServer()
+                                    },
                                     enabled = !state.isDiscovering && state.serverInput.isNotBlank()
                                 ) {
                                     Text(stringResource(R.string.login_check))
@@ -226,7 +247,9 @@ fun LoginScreen(
                             },
                             singleLine = true,
                             shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { if (it.isFocused) haptics.tick() }
                         )
 
                         AnimatedVisibility(visible = state.isDiscovering) {
@@ -292,7 +315,10 @@ fun LoginScreen(
                             AuthMode.entries.forEach { mode ->
                                 FilterChip(
                                     selected = state.authMode == mode,
-                                    onClick = { onAuthModeChanged(mode) },
+                                    onClick = {
+                                        haptics.tick()
+                                        onAuthModeChanged(mode)
+                                    },
                                     label = { Text(stringResource(mode.labelRes)) }
                                 )
                             }
@@ -336,7 +362,9 @@ fun LoginScreen(
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { if (it.isFocused) haptics.tick() }
                         )
 
                         OutlinedTextField(
@@ -345,7 +373,10 @@ fun LoginScreen(
                             label = { Text(stringResource(R.string.login_password_label)) },
                             leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
                             trailingIcon = {
-                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                IconButton(onClick = {
+                                    haptics.tick()
+                                    passwordVisible = !passwordVisible
+                                }) {
                                     Icon(
                                         imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                         contentDescription = stringResource(R.string.login_toggle_password)
@@ -359,10 +390,17 @@ fun LoginScreen(
                                 imeAction = if (state.authMode == AuthMode.REGISTER) ImeAction.Next else ImeAction.Done
                             ),
                             keyboardActions = KeyboardActions(
-                                onDone = { if (state.authMode == AuthMode.SIGN_IN) onSignIn() }
+                                onDone = {
+                                    if (state.authMode == AuthMode.SIGN_IN) {
+                                        haptics.click()
+                                        onSignIn()
+                                    }
+                                }
                             ),
                             shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { if (it.isFocused) haptics.tick() }
                         )
 
                         AnimatedVisibility(visible = state.authMode == AuthMode.REGISTER) {
@@ -379,7 +417,9 @@ fun LoginScreen(
                                         imeAction = ImeAction.Next
                                     ),
                                     shape = MaterialTheme.shapes.medium,
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .onFocusChanged { if (it.isFocused) haptics.tick() }
                                 )
 
                                 OutlinedTextField(
@@ -389,9 +429,14 @@ fun LoginScreen(
                                     leadingIcon = { Icon(Icons.Rounded.Key, contentDescription = null) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                    keyboardActions = KeyboardActions(onDone = { onRegister() }),
+                                    keyboardActions = KeyboardActions(onDone = {
+                                        haptics.click()
+                                        onRegister()
+                                    }),
                                     shape = MaterialTheme.shapes.medium,
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .onFocusChanged { if (it.isFocused) haptics.tick() }
                                 )
                             }
                         }
@@ -416,6 +461,7 @@ fun LoginScreen(
                         val mediumHeight = ButtonDefaults.MediumContainerHeight
                         Button(
                             onClick = {
+                                haptics.click()
                                 if (state.authMode == AuthMode.REGISTER) onRegister() else onSignIn()
                             },
                             enabled = !state.isLoggingIn,
@@ -441,32 +487,47 @@ fun LoginScreen(
                             }
                         }
 
+                        var isOpeningBrowser by remember { mutableStateOf(false) }
                         OutlinedButton(
                             onClick = {
+                                if (isOpeningBrowser) return@OutlinedButton
+                                haptics.click()
+                                isOpeningBrowser = true
                                 scope.launch {
-                                    val ssoUrl = onPrepareSsoUrl()
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_VIEW, Uri.parse(ssoUrl))
-                                        )
+                                    try {
+                                        val ssoUrl = onPrepareSsoUrl()
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse(ssoUrl))
+                                            )
+                                        }
+                                    } finally {
+                                        isOpeningBrowser = false
                                     }
                                 }
                             },
-                            enabled = !state.isLoggingIn && state.serverInput.isNotBlank(),
+                            enabled = !state.isLoggingIn && !isOpeningBrowser && state.serverInput.isNotBlank(),
                             shapes = ButtonDefaults.shapes(),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.OpenInBrowser,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            if (isOpeningBrowser) {
+                                LoadingIndicator(modifier = Modifier.size(18.dp))
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.OpenInBrowser,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                             Spacer(modifier = Modifier.size(SecuexSpacing.xs))
                             Text(stringResource(R.string.login_btn_sso))
                         }
 
                         FilledTonalButton(
-                            onClick = onDemoMode,
+                            onClick = {
+                                haptics.click()
+                                onDemoMode()
+                            },
                             enabled = !state.isLoggingIn,
                             shapes = ButtonDefaults.shapes(),
                             modifier = Modifier.fillMaxWidth()
