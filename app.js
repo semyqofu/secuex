@@ -16,7 +16,7 @@
       'nav.lab': 'Интерактив',
       'nav.download': 'Скачать',
       'nav.cta': 'APK',
-      'hero.eyebrow': 'Material 3 Expressive · Android 8.0+ · v0.1.0',
+      'hero.eyebrow': 'Material 3 Expressive · Android 8.0+ · {version}',
       'hero.title': 'Чистый Matrix-клиент с характером M3 Expressive',
       'hero.subtitle':
         '<strong>Secuex</strong> написан на чистом <strong>Kotlin</strong> без нативного Rust SDK: оптимистичная отправка сообщений, экспериментальный <strong>Olm / Megolm E2EE</strong>, постоянный фоновый онлайн, свои папки, мгновенная смена языка без моргания и настроенный <strong>LRA-виброотклик</strong>.',
@@ -138,7 +138,7 @@
       'nav.lab': 'Interactive',
       'nav.download': 'Download',
       'nav.cta': 'APK',
-      'hero.eyebrow': 'Material 3 Expressive · Android 8.0+ · v0.1.0',
+      'hero.eyebrow': 'Material 3 Expressive · Android 8.0+ · {version}',
       'hero.title': 'Pure-Kotlin Matrix client built in M3 Expressive',
       'hero.subtitle':
         '<strong>Secuex</strong> runs in pure <strong>Kotlin</strong> with zero native Rust SDK: optimistic messaging, experimental <strong>Olm / Megolm E2EE</strong>, persistent background sync, custom folders, flicker-free instant localization, and tuned <strong>LRA haptics</strong>.',
@@ -452,7 +452,13 @@
   }
 
   const darkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  const DEFAULT_VERSION = 'v0.2.0';
+  const LATEST_RELEASE_API = 'https://api.github.com/repos/semyqofu/secuex/releases/latest';
+  const VERSION_CACHE_KEY = 'secuex-latest-release';
+  const VERSION_CACHE_TTL_MS = 10 * 60 * 1000;
+
   let currentLang = 'ru';
+  let latestVersion = DEFAULT_VERSION;
   let currentRoom = 'alice';
   let selectedMsgId = null;
   let replyDraft = null;
@@ -535,10 +541,11 @@
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const key = el.getAttribute('data-i18n');
       if (dict[key] === undefined) return;
+      const value = key === 'hero.eyebrow' ? dict[key].replace('{version}', latestVersion) : dict[key];
       if (RICH_KEYS.has(key)) {
-        el.innerHTML = dict[key];
+        el.innerHTML = value;
       } else {
-        el.textContent = dict[key];
+        el.textContent = value;
       }
     });
 
@@ -1119,9 +1126,84 @@
     });
   }
 
+  // ---- Dynamic Latest Release Version from GitHub ----
+  const apkDownloadBtn = document.getElementById('apkDownloadBtn');
+
+  function formatVersionTag(rawTag) {
+    const clean = String(rawTag || '').trim();
+    if (!clean) return DEFAULT_VERSION;
+    return /^[vV]/.test(clean) ? clean : `v${clean}`;
+  }
+
+  function applyLatestRelease(version, apkUrl) {
+    latestVersion = formatVersionTag(version);
+    document.querySelectorAll('[data-latest-version]').forEach((el) => {
+      el.textContent = latestVersion;
+    });
+    const eyebrowEl = document.querySelector('[data-i18n="hero.eyebrow"]');
+    if (eyebrowEl && I18N[currentLang]['hero.eyebrow']) {
+      eyebrowEl.textContent = I18N[currentLang]['hero.eyebrow'].replace('{version}', latestVersion);
+    }
+    if (apkDownloadBtn && typeof apkUrl === 'string' && /^https:\/\/github\.com\//.test(apkUrl)) {
+      apkDownloadBtn.href = apkUrl;
+    }
+  }
+
+  async function syncLatestRelease() {
+    try {
+      const cachedRaw = localStorage.getItem(VERSION_CACHE_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && cached.version) {
+          applyLatestRelease(cached.version, cached.apkUrl);
+          if (Date.now() - (cached.ts || 0) < VERSION_CACHE_TTL_MS) {
+            return;
+          }
+        }
+      }
+    } catch (_) {
+      // ignore storage/parse errors
+    }
+
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), 6000) : null;
+
+    try {
+      const res = await fetch(LATEST_RELEASE_API, {
+        headers: { Accept: 'application/vnd.github+json' },
+        signal: controller ? controller.signal : undefined,
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || !data.tag_name) return;
+
+      const assets = Array.isArray(data.assets) ? data.assets : [];
+      const preferredApk =
+        assets.find((a) => a && a.name === 'app-release.apk' && a.browser_download_url) ||
+        assets.find((a) => a && typeof a.name === 'string' && a.name.endsWith('.apk') && a.browser_download_url);
+      const apkUrl = preferredApk ? preferredApk.browser_download_url : null;
+
+      applyLatestRelease(data.tag_name, apkUrl);
+      try {
+        localStorage.setItem(
+          VERSION_CACHE_KEY,
+          JSON.stringify({ version: data.tag_name, apkUrl, ts: Date.now() })
+        );
+      } catch (_) {
+        // ignore storage errors
+      }
+    } catch (_) {
+      // offline or rate-limited — keep fallback/cached version
+    } finally {
+      if (timer) window.clearTimeout(timer);
+    }
+  }
+
   // ---- Init ----
+  applyLatestRelease(latestVersion, null);
   applyAccent(getActiveAccent());
   renderRoom();
   updateScreenshots();
   drawHapticScope('scroll', 1);
+  syncLatestRelease();
 })();

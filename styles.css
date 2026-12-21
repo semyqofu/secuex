@@ -403,6 +403,8 @@ code {
   padding: 1px 6px;
   border-radius: 6px;
   background-color: color-mix(in srgb, var(--md-sys-color-surface-container-highest) 75%, transparent);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 :focus-visible {
@@ -698,6 +700,7 @@ code {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
   padding: 6px 14px 6px 10px;
   border-radius: var(--md-sys-shape-corner-full);
   background-color: var(--md-sys-color-primary-container);
@@ -707,20 +710,26 @@ code {
 }
 
 .eyebrow-chip__shape {
+  flex: none;
   width: 18px;
   height: 18px;
   color: var(--md-sys-color-primary);
   animation: slowSpin 18s linear infinite;
 }
 
+.hero__content {
+  min-width: 0;
+}
+
 .hero__title {
   margin: 18px 0 16px;
   font-family: var(--md-ref-typeface-brand);
-  font-size: clamp(2.25rem, 4.4vw, 3.45rem);
+  font-size: clamp(1.9rem, 4.4vw, 3.45rem);
   font-weight: 800;
   line-height: 1.06;
   letter-spacing: -0.025em;
   font-variation-settings: "wdth" 110;
+  overflow-wrap: break-word;
 }
 
 .hero__subtitle {
@@ -800,6 +809,7 @@ code {
   position: relative;
   width: 100%;
   max-width: 378px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1222,8 +1232,11 @@ code {
 /* Accent Preset Bar */
 .accent-bar {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
   padding: 7px 14px;
   border-radius: var(--md-sys-shape-corner-full);
   background-color: var(--md-sys-color-surface-container-low);
@@ -1310,6 +1323,7 @@ code {
 }
 
 .m3-card {
+  min-width: 0;
   padding: 24px;
   border-radius: var(--md-sys-shape-corner-extra-large);
   background-color: var(--md-sys-color-surface-container-low);
@@ -1384,12 +1398,15 @@ code {
 }
 
 .m3-chip {
+  max-width: 100%;
   padding: 5px 12px;
   border-radius: var(--md-sys-shape-corner-small);
   background-color: var(--md-sys-color-surface-container-lowest);
   color: var(--md-sys-color-on-surface);
   font-size: 0.78rem;
   font-weight: 600;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .m3-chip code {
@@ -1583,7 +1600,10 @@ code {
 
 .lightbox__media img {
   max-height: 76vh;
+  max-height: 76dvh;
+  max-width: calc(100% - 104px);
   width: auto;
+  height: auto;
   border-radius: var(--md-sys-shape-corner-large-increased);
   border: 2px solid var(--md-sys-color-outline-variant);
 }
@@ -1604,6 +1624,7 @@ code {
 }
 
 .haptics-lab__controls {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1675,6 +1696,7 @@ code {
 }
 
 .haptics-lab__scope {
+  min-width: 0;
   padding: 18px;
   border-radius: var(--md-sys-shape-corner-large);
   background-color: var(--md-sys-color-surface);
@@ -1732,6 +1754,7 @@ code {
 }
 
 .arch-card {
+  min-width: 0;
   padding: 24px;
   border-radius: var(--md-sys-shape-corner-extra-large);
   background-color: var(--md-sys-color-surface-container-low);
@@ -1803,6 +1826,10 @@ code {
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   gap: 32px;
   align-items: center;
+}
+
+.download-banner__info {
+  min-width: 0;
 }
 
 .download-banner__title {
@@ -1961,12 +1988,141 @@ code {
 }
 
 @media (max-width: 640px) {
+  .top-bar-wrap {
+    top: 8px;
+    padding: 0 10px;
+  }
+
+  .top-bar {
+    padding: 6px 8px 6px 12px;
+    gap: 8px;
+  }
+
+  .brand {
+    gap: 8px;
+    font-size: 0.96rem;
+    min-width: 0;
+  }
+
+  .brand__icon {
+    width: 30px;
+    height: 30px;
+  }
+
   .top-bar__links {
     display: none;
   }
 
+  .top-bar__actions {
+    gap: 5px;
+    flex: none;
+  }
+
+  .top-bar__actions .md-icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .top-bar__actions .md-btn--compact {
+    min-height: 36px;
+    padding: 6px 12px;
+    gap: 6px;
+    font-size: 0.82rem;
+  }
+
+  .page-shell {
+    padding: 16px 14px 48px;
+  }
+
+  .hero {
+    gap: 24px;
+    padding: 12px 0 28px;
+  }
+
+  .eyebrow-chip {
+    font-size: 0.74rem;
+    padding: 5px 12px 5px 8px;
+    gap: 6px;
+  }
+
+  .hero__subtitle {
+    font-size: 0.96rem;
+    margin-bottom: 22px;
+  }
+
+  .hero__actions,
+  .download-banner__actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .hero__actions .md-btn--xl,
+  .download-banner__actions .md-btn--xl {
+    width: 100%;
+    min-height: 50px;
+    padding: 12px 20px;
+    font-size: 0.96rem;
+  }
+
   .hero__stats {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    max-width: none;
+  }
+
+  .stat-pill {
+    padding: 10px;
+    border-radius: var(--md-sys-shape-corner-medium);
+  }
+
+  .stat-pill dt {
+    font-size: 0.7rem;
+  }
+
+  .stat-pill dd {
+    font-size: 0.84rem;
+    line-height: 1.2;
+  }
+
+  .demo-phone {
+    padding: 12px;
+    border-radius: var(--md-sys-shape-corner-extra-large);
+  }
+
+  .phone-header {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .reaction-picker {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 6px;
+    gap: 3px;
+    border-radius: var(--md-sys-shape-corner-large);
+  }
+
+  .rx-pick-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 0.95rem;
+  }
+
+  .rx-pick-btn--reply {
+    padding: 0 10px;
+  }
+
+  .section {
+    padding: 32px 0;
+  }
+
+  .section__head {
+    margin-bottom: 20px;
+  }
+
+  .section__title {
+    font-size: clamp(1.42rem, 6vw, 1.95rem);
   }
 
   .bento-grid,
@@ -1974,14 +2130,137 @@ code {
     grid-template-columns: 1fr;
   }
 
+  .m3-card,
+  .arch-card,
+  .haptics-lab {
+    padding: 18px;
+    border-radius: var(--md-sys-shape-corner-large-increased);
+  }
+
   .m3-card--highlight,
   .m3-card--wide {
     grid-column: span 1;
   }
 
+  .lab-tabs {
+    display: flex;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 4px;
+    padding: 5px;
+  }
+
+  .lab-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .lab-tab {
+    flex: 1 0 auto;
+    white-space: nowrap;
+    text-align: center;
+    padding: 8px 13px;
+    font-size: 0.84rem;
+  }
+
+  .haptic-btn-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .haptics-lab__scope {
+    padding: 14px;
+  }
+
+  .code-tree {
+    padding: 12px;
+    font-size: 0.72rem;
+  }
+
+  .code-tree code {
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
   .download-banner {
-    padding: 22px;
+    padding: 20px;
+    gap: 20px;
     border-radius: var(--md-sys-shape-corner-extra-large);
+  }
+
+  .download-banner__title {
+    font-size: clamp(1.5rem, 6.2vw, 2rem);
+  }
+
+  .install-steps {
+    padding: 16px;
+    border-radius: var(--md-sys-shape-corner-large);
+  }
+
+  .site-footer {
+    padding: 20px 14px 32px;
+  }
+
+  .site-footer__inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .lightbox {
+    max-width: calc(100vw - 20px);
+  }
+
+  .lightbox__surface {
+    padding: 14px;
+    gap: 10px;
+    border-radius: var(--md-sys-shape-corner-large-increased);
+  }
+
+  .lightbox__media {
+    gap: 6px;
+  }
+
+  .lightbox__nav {
+    width: 34px;
+    height: 34px;
+  }
+
+  .lightbox__media img {
+    max-height: 70vh;
+    max-height: 70dvh;
+    max-width: calc(100% - 82px);
+  }
+}
+
+@media (max-width: 400px) {
+  .top-bar__actions .md-btn--compact span {
+    display: none;
+  }
+
+  .top-bar__actions .md-btn--compact {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .hero__stats {
+    gap: 6px;
+  }
+
+  .stat-pill {
+    padding: 9px 8px;
+  }
+
+  .stat-pill dd {
+    font-size: 0.78rem;
+  }
+
+  .phone-header {
+    flex-wrap: wrap;
   }
 }
 
