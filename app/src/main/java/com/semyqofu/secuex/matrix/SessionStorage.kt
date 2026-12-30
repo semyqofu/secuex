@@ -40,7 +40,11 @@ data class AppPreferences(
     val hapticsEnabled: Boolean = true,
     val scrollHapticsEnabled: Boolean = true,
     val scrollHapticStepDp: Int = DEFAULT_SCROLL_HAPTIC_STEP_DP,
-    val hapticStrength: HapticStrength = HapticStrength.BALANCED
+    val hapticStrength: HapticStrength = HapticStrength.BALANCED,
+    val asrPreferredLanguage: String = "",
+    val asrAutoDetect: Boolean = true,
+    val asrParagraphFormatting: Boolean = true,
+    val asrBeamSize: Int = 4
 )
 
 class SessionStorage(context: Context) {
@@ -119,6 +123,21 @@ class SessionStorage(context: Context) {
         } else {
             DEFAULT_SCROLL_HAPTIC_STEP_DP
         }
+        val safeAsrAutoDetect = if (rawObj != null && rawObj.has("asrAutoDetect")) {
+            parsed.asrAutoDetect
+        } else {
+            true
+        }
+        val safeAsrParagraphs = if (rawObj != null && rawObj.has("asrParagraphFormatting")) {
+            parsed.asrParagraphFormatting
+        } else {
+            true
+        }
+        val safeAsrBeam = if (rawObj != null && rawObj.has("asrBeamSize")) {
+            parsed.asrBeamSize.coerceIn(1, 8)
+        } else {
+            4
+        }
         val safeReactions = parsed.quickReactions
             ?.map { it.trim() }
             ?.filter { it.isNotEmpty() }
@@ -156,7 +175,11 @@ class SessionStorage(context: Context) {
             hapticsEnabled = safeHapticsEnabled,
             scrollHapticsEnabled = safeScrollHapticsEnabled,
             scrollHapticStepDp = safeScrollHapticStepDp,
-            hapticStrength = parsed.hapticStrength ?: HapticStrength.BALANCED
+            hapticStrength = parsed.hapticStrength ?: HapticStrength.BALANCED,
+            asrPreferredLanguage = parsed.asrPreferredLanguage ?: "",
+            asrAutoDetect = safeAsrAutoDetect,
+            asrParagraphFormatting = safeAsrParagraphs,
+            asrBeamSize = safeAsrBeam
         )
     }
 

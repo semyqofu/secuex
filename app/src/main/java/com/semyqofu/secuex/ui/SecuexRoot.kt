@@ -60,6 +60,7 @@ import com.semyqofu.secuex.MainViewModel
 import com.semyqofu.secuex.R
 import com.semyqofu.secuex.resolveAppLocale
 import com.semyqofu.secuex.service.SecuexNotificationHelper
+import com.semyqofu.secuex.ui.components.AsrLanguagePacksBottomSheet
 import com.semyqofu.secuex.ui.haptics.LocalSecuexHaptics
 import com.semyqofu.secuex.ui.haptics.rememberSecuexHaptics
 import java.util.Locale
@@ -85,6 +86,10 @@ fun SecuexRoot(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val loginState by viewModel.loginState.collectAsStateWithLifecycle()
+    val asrModelState by viewModel.asrModelState.collectAsStateWithLifecycle()
+    val voiceTranscripts by viewModel.voiceTranscripts.collectAsStateWithLifecycle()
+    val showAsrPacksSheet by viewModel.showAsrPacksSheet.collectAsStateWithLifecycle()
+    val asrSheetPromptMissing by viewModel.asrSheetPromptMissing.collectAsStateWithLifecycle()
 
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showNewChatSheet by remember { mutableStateOf(false) }
@@ -210,6 +215,13 @@ fun SecuexRoot(
                             onScrollHapticsEnabledChange = viewModel::setScrollHapticsEnabled,
                             onScrollHapticStepDpChange = viewModel::setScrollHapticStepDp,
                             onHapticStrengthChange = viewModel::setHapticStrength,
+                            asrModelState = asrModelState,
+                            isAsrNativeAvailable = viewModel.isAsrNativeAvailable,
+                            onOpenAsrPacks = { viewModel.openAsrPacksSheet(promptMissing = false) },
+                            onAsrPreferredLanguageChange = viewModel::setAsrPreferredLanguage,
+                            onAsrAutoDetectChange = viewModel::setAsrAutoDetect,
+                            onAsrParagraphsChange = viewModel::setAsrParagraphFormatting,
+                            onAsrBeamSizeChange = viewModel::setAsrBeamSize,
                             onRepublishE2eeKeys = viewModel::republishE2eeKeys,
                             onRetrySync = viewModel::retrySync,
                             onSignOut = viewModel::signOut
@@ -267,6 +279,9 @@ fun SecuexRoot(
                                         onPickFile = viewModel::uploadAndSendFile,
                                         onSendVoice = viewModel::sendVoiceRecording,
                                         onResolveAudioFile = { msg -> viewModel.resolveAudioFileForPlayback(msg, context) },
+                                        voiceTranscripts = voiceTranscripts,
+                                        onTranscribeVoice = { msg, retry -> viewModel.transcribeVoiceMessage(msg, context, retry) },
+                                        onClearTranscript = viewModel::clearVoiceTranscript,
                                         onDownloadFile = { msg -> viewModel.downloadFileToDownloads(msg, context, openIfAlreadyDownloaded = true) },
                                         onForceSaveFile = { msg -> viewModel.downloadFileToDownloads(msg, context, openIfAlreadyDownloaded = false) },
                                         onOpenFile = { msg -> viewModel.openMediaAttachment(msg, context) },
@@ -359,6 +374,9 @@ fun SecuexRoot(
                                         onPickFile = viewModel::uploadAndSendFile,
                                         onSendVoice = viewModel::sendVoiceRecording,
                                         onResolveAudioFile = { msg -> viewModel.resolveAudioFileForPlayback(msg, context) },
+                                        voiceTranscripts = voiceTranscripts,
+                                        onTranscribeVoice = { msg, retry -> viewModel.transcribeVoiceMessage(msg, context, retry) },
+                                        onClearTranscript = viewModel::clearVoiceTranscript,
                                         onDownloadFile = { msg -> viewModel.downloadFileToDownloads(msg, context, openIfAlreadyDownloaded = true) },
                                         onForceSaveFile = { msg -> viewModel.downloadFileToDownloads(msg, context, openIfAlreadyDownloaded = false) },
                                         onOpenFile = { msg -> viewModel.openMediaAttachment(msg, context) },
@@ -389,6 +407,13 @@ fun SecuexRoot(
                                     onScrollHapticsEnabledChange = viewModel::setScrollHapticsEnabled,
                                     onScrollHapticStepDpChange = viewModel::setScrollHapticStepDp,
                                     onHapticStrengthChange = viewModel::setHapticStrength,
+                                    asrModelState = asrModelState,
+                                    isAsrNativeAvailable = viewModel.isAsrNativeAvailable,
+                                    onOpenAsrPacks = { viewModel.openAsrPacksSheet(promptMissing = false) },
+                                    onAsrPreferredLanguageChange = viewModel::setAsrPreferredLanguage,
+                                    onAsrAutoDetectChange = viewModel::setAsrAutoDetect,
+                                    onAsrParagraphsChange = viewModel::setAsrParagraphFormatting,
+                                    onAsrBeamSizeChange = viewModel::setAsrBeamSize,
                                     onRepublishE2eeKeys = viewModel::republishE2eeKeys,
                                     onRetrySync = viewModel::retrySync,
                                     onSignOut = viewModel::signOut
@@ -430,6 +455,22 @@ fun SecuexRoot(
                         },
                         onDismiss = { showRoomDetailsSheet = false },
                         onLeaveRoom = { viewModel.leaveRoom(roomId) }
+                    )
+                }
+
+                if (showAsrPacksSheet) {
+                    AsrLanguagePacksBottomSheet(
+                        modelState = asrModelState,
+                        isNativeAvailable = viewModel.isAsrNativeAvailable,
+                        promptMissing = asrSheetPromptMissing,
+                        currentLocale = targetLocale,
+                        onDownloadPack = viewModel::downloadAsrPack,
+                        onCancelDownload = viewModel::cancelAsrDownload,
+                        onDeletePack = viewModel::deleteAsrPack,
+                        onDownloadHelper = viewModel::downloadAsrHelper,
+                        onDeleteHelper = viewModel::deleteAsrHelper,
+                        onDismissError = { viewModel.clearAsrError() },
+                        onDismiss = viewModel::dismissAsrPacksSheet
                     )
                 }
             }

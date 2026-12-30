@@ -8,6 +8,10 @@ captures/
 .externalNativeBuild/
 .cxx/
 
+# Local caches & prebuilt native libs
+.cache/
+app/src/main/cpp/prebuilt/
+
 # Local SDK & machine-specific config
 local.properties
 

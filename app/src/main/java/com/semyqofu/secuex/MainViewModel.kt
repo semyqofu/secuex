@@ -17,6 +17,14 @@ import androidx.lifecycle.AndroidViewModel
 import java.io.File
 import java.util.UUID
 import androidx.lifecycle.viewModelScope
+import com.semyqofu.secuex.asr.AsrFailureReason
+import com.semyqofu.secuex.asr.AsrHelperModel
+import com.semyqofu.secuex.asr.AsrLanguagePack
+import com.semyqofu.secuex.asr.AsrModelStorageState
+import com.semyqofu.secuex.asr.TINYASR_LID_MODEL
+import com.semyqofu.secuex.asr.TINYASR_PARA_MODEL
+import com.semyqofu.secuex.asr.TinyAsrException
+import com.semyqofu.secuex.asr.TinyAsrNative
 import com.semyqofu.secuex.matrix.AppPreferences
 import com.semyqofu.secuex.matrix.CustomChatFolder
 import com.semyqofu.secuex.matrix.DEFAULT_DOUBLE_TAP_REACTION
@@ -48,8 +56,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
+
+sealed interface VoiceTranscriptUiState {
+    data object Decoding : VoiceTranscriptUiState
+    data class Transcribing(val progress: Float) : VoiceTranscriptUiState
+    data class Ready(
+        val text: String,
+        val languageCode: String,
+        val expanded: Boolean = true
+    ) : VoiceTranscriptUiState
+    data class Error(val message: String) : VoiceTranscriptUiState
+}
 
 enum class RoomFilter(@StringRes val labelRes: Int) {
     ALL(R.string.filter_all),
@@ -102,7 +123,33 @@ data class MainUiState(
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
-    private val repo: MatrixRepository = (application as SecuexApp).repository
+    private val app = application as SecuexApp
+    private val repo: MatrixRepository = app.repository
+    private val asrModelManager = app.asrModelManager
+    private val asrEngine = app.asrEngine
+    private val transcriptStore = app.transcriptStore
+
+    val asrModelState: StateFlow<AsrModelStorageState> = asrModelManager.state
+    val isAsrNativeAvailable: Boolean get() = TinyAsrNative.isAvailable
+
+    private val _showAsrPacksSheet = MutableStateFlow(false)
+    val showAsrPacksSheet: StateFlow<Boolean> = _showAsrPacksSheet.asStateFlow()
+
+    private val _asrSheetPromptMissing = MutableStateFlow(false)
+    val asrSheetPromptMissing: StateFlow<Boolean> = _asrSheetPromptMissing.asStateFlow()
+
+    private val _voiceTranscripts = MutableStateFlow<Map<String, VoiceTranscriptUiState>>(
+        transcriptStore.transcripts.value.mapValues { (_, stored) ->
+            VoiceTranscriptUiState.Ready(
+                text = stored.text,
+                languageCode = stored.languageCode,
+                expanded = false
+            )
+        }
+    )
+    val voiceTranscripts: StateFlow<Map<String, VoiceTranscriptUiState>> = _voiceTranscripts.asStateFlow()
+
+    private val transcriptionJobs = mutableMapOf<String, Pair<Job, AtomicBoolean>>()
 
     private val _loginState = MutableStateFlow(LoginUiState())
     val loginState: StateFlow<LoginUiState> = _loginState.asStateFlow()
@@ -837,6 +884,208 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setHapticStrength(strength: HapticStrength) {
         repo.updatePreferences { it.copy(hapticStrength = strength) }
+    }
+
+    // Voice transcription (TinyASR) actions
+    fun setAsrPreferredLanguage(code: String) {
+        repo.updatePreferences { it.copy(asrPreferredLanguage = code) }
+    }
+
+    fun setAsrAutoDetect(enabled: Boolean) {
+        repo.updatePreferences { it.copy(asrAutoDetect = enabled) }
+        if (enabled && !asrModelManager.state.value.hasLidModel) {
+            asrModelManager.downloadHelper(TINYASR_LID_MODEL)
+        }
+    }
+
+    fun setAsrParagraphFormatting(enabled: Boolean) {
+        repo.updatePreferences { it.copy(asrParagraphFormatting = enabled) }
+        if (enabled && !asrModelManager.state.value.hasParaModel) {
+            asrModelManager.downloadHelper(TINYASR_PARA_MODEL)
+        }
+    }
+
+    fun setAsrBeamSize(beam: Int) {
+        repo.updatePreferences { it.copy(asrBeamSize = beam.coerceIn(1, 8)) }
+    }
+
+    fun downloadAsrPack(pack: AsrLanguagePack) {
+        asrModelManager.downloadPack(pack)
+    }
+
+    fun cancelAsrDownload(id: String) {
+        asrModelManager.cancelDownload(id)
+    }
+
+    fun deleteAsrPack(pack: AsrLanguagePack) {
+        asrModelManager.deletePack(pack)
+        val pref = repo.preferences.value.asrPreferredLanguage
+        if (pref.isNotEmpty() && asrModelManager.findDownloadedPackForLanguage(pref) == null) {
+            repo.updatePreferences { it.copy(asrPreferredLanguage = "") }
+        }
+    }
+
+    fun downloadAsrHelper(helper: AsrHelperModel) {
+        asrModelManager.downloadHelper(helper)
+    }
+
+    fun deleteAsrHelper(helper: AsrHelperModel) {
+        asrModelManager.deleteHelper(helper)
+    }
+
+    fun openAsrPacksSheet(promptMissing: Boolean = false) {
+        _asrSheetPromptMissing.value = promptMissing
+        _showAsrPacksSheet.value = true
+    }
+
+    fun dismissAsrPacksSheet() {
+        _showAsrPacksSheet.value = false
+        _asrSheetPromptMissing.value = false
+    }
+
+    fun clearAsrError() {
+        asrModelManager.clearError()
+    }
+
+    fun toggleVoiceTranscriptExpanded(eventId: String) {
+        _voiceTranscripts.update { map ->
+            val curr = map[eventId] as? VoiceTranscriptUiState.Ready ?: return@update map
+            map + (eventId to curr.copy(expanded = !curr.expanded))
+        }
+    }
+
+    fun clearVoiceTranscript(eventId: String) {
+        cancelTranscription(eventId)
+        transcriptStore.remove(eventId)
+        _voiceTranscripts.update { it - eventId }
+    }
+
+    fun cancelTranscription(eventId: String) {
+        val entry = synchronized(transcriptionJobs) { transcriptionJobs.remove(eventId) }
+        entry?.second?.set(true)
+        entry?.first?.cancel()
+        val stored = transcriptStore.transcripts.value[eventId]
+        _voiceTranscripts.update { map ->
+            if (stored != null) {
+                map + (eventId to VoiceTranscriptUiState.Ready(stored.text, stored.languageCode, expanded = false))
+            } else {
+                map - eventId
+            }
+        }
+    }
+
+    fun transcribeVoiceMessage(
+        message: TimelineMessage,
+        context: Context,
+        forceRetry: Boolean = false
+    ) {
+        val eventId = message.eventId
+        val existing = _voiceTranscripts.value[eventId]
+        if (!forceRetry && existing is VoiceTranscriptUiState.Ready) {
+            toggleVoiceTranscriptExpanded(eventId)
+            return
+        }
+        if (existing is VoiceTranscriptUiState.Decoding || existing is VoiceTranscriptUiState.Transcribing) {
+            cancelTranscription(eventId)
+            return
+        }
+
+        if (!TinyAsrNative.isAvailable) {
+            _snackbarMessage.value = str(R.string.asr_native_missing)
+            return
+        }
+
+        val storage = asrModelManager.state.value
+        if (storage.downloadedPackIds.isEmpty() || !storage.hasVadModel) {
+            openAsrPacksSheet(promptMissing = true)
+            return
+        }
+
+        val prefs = repo.preferences.value
+        val cancelFlag = AtomicBoolean(false)
+        _voiceTranscripts.update { it + (eventId to VoiceTranscriptUiState.Decoding) }
+
+        val job = viewModelScope.launch {
+            try {
+                val audioFile = withContext(Dispatchers.IO) {
+                    repo.resolveFileForViewing(message, context.cacheDir, context.contentResolver).getOrNull()
+                }
+                if (audioFile == null) {
+                    _voiceTranscripts.update {
+                        it + (eventId to VoiceTranscriptUiState.Error(str(R.string.asr_error_audio_download)))
+                    }
+                    return@launch
+                }
+
+                val activeRoomName = uiState.value.activeRoom?.summary?.name
+                val result = asrEngine.transcribe(
+                    audioFile = audioFile,
+                    preferredLanguage = prefs.asrPreferredLanguage,
+                    autoDetect = prefs.asrAutoDetect,
+                    useParagraphs = prefs.asrParagraphFormatting,
+                    beamSize = prefs.asrBeamSize,
+                    contextTitle = activeRoomName,
+                    onStageDecoding = {
+                        _voiceTranscripts.update {
+                            it + (eventId to VoiceTranscriptUiState.Decoding)
+                        }
+                    },
+                    onProgress = { progress ->
+                        _voiceTranscripts.update {
+                            it + (eventId to VoiceTranscriptUiState.Transcribing(progress))
+                        }
+                    },
+                    isCancelled = cancelFlag
+                )
+
+                result.onSuccess { res ->
+                    val text = res.text.ifBlank { str(R.string.asr_empty_speech) }
+                    transcriptStore.put(eventId, text, res.languageCode)
+                    _voiceTranscripts.update {
+                        it + (eventId to VoiceTranscriptUiState.Ready(
+                            text = text,
+                            languageCode = res.languageCode,
+                            expanded = true
+                        ))
+                    }
+                }.onFailure { err ->
+                    when (err) {
+                        is TinyAsrException -> when (err.reason) {
+                            AsrFailureReason.NativeLibraryMissing -> {
+                                _voiceTranscripts.update { it - eventId }
+                                _snackbarMessage.value = str(R.string.asr_native_missing)
+                            }
+                            AsrFailureReason.NoPackDownloaded,
+                            is AsrFailureReason.LanguagePackMissing -> {
+                                _voiceTranscripts.update { it - eventId }
+                                openAsrPacksSheet(promptMissing = true)
+                            }
+                            is AsrFailureReason.Message -> {
+                                _voiceTranscripts.update {
+                                    it + (eventId to VoiceTranscriptUiState.Error(err.reason.detail))
+                                }
+                            }
+                        }
+                        is kotlinx.coroutines.CancellationException -> {
+                            // Handled by cancelTranscription
+                        }
+                        else -> {
+                            _voiceTranscripts.update {
+                                it + (eventId to VoiceTranscriptUiState.Error(
+                                    err.message ?: str(R.string.asr_error_generic)
+                                ))
+                            }
+                        }
+                    }
+                }
+            } finally {
+                synchronized(transcriptionJobs) { transcriptionJobs.remove(eventId) }
+            }
+        }
+
+        synchronized(transcriptionJobs) {
+            transcriptionJobs[eventId] = job to cancelFlag
+        }
     }
 
     fun setQuickReactions(reactions: List<String>) {

@@ -92,6 +92,7 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
@@ -103,6 +104,7 @@ import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -170,6 +172,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import com.semyqofu.secuex.R
+import com.semyqofu.secuex.VoiceTranscriptUiState
+import com.semyqofu.secuex.asr.languageDisplayName
 import com.semyqofu.secuex.matrix.DEFAULT_DOUBLE_TAP_REACTION
 import com.semyqofu.secuex.matrix.DEFAULT_QUICK_REACTIONS
 import com.semyqofu.secuex.matrix.DEFAULT_SCROLL_HAPTIC_STEP_DP
@@ -235,6 +239,9 @@ fun ChatTimelineScreen(
     onPickFile: (Uri, String?) -> Unit = { _, _ -> },
     onSendVoice: (VoiceRecordingResult) -> Unit = {},
     onResolveAudioFile: suspend (TimelineMessage) -> File? = { null },
+    voiceTranscripts: Map<String, VoiceTranscriptUiState> = emptyMap(),
+    onTranscribeVoice: (TimelineMessage, Boolean) -> Unit = { _, _ -> },
+    onClearTranscript: (String) -> Unit = {},
     onDownloadFile: (TimelineMessage) -> Unit = {},
     onForceSaveFile: (TimelineMessage) -> Unit = onDownloadFile,
     onOpenFile: (TimelineMessage) -> Unit = {},
@@ -513,6 +520,20 @@ fun ChatTimelineScreen(
                         onVoiceCycleSpeed = {
                             haptics.tick()
                             voicePlayer.cycleSpeed()
+                        },
+                        voiceTranscriptState = voiceTranscripts[msg.eventId],
+                        onTranscribeVoice = { forceRetry ->
+                            haptics.click()
+                            onTranscribeVoice(msg, forceRetry)
+                        },
+                        onCopyTranscript = { text ->
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("Transcript", text))
+                            onFeedbackMessage(context.getString(R.string.timeline_copied))
+                        },
+                        onClearTranscript = {
+                            haptics.tick()
+                            onClearTranscript(msg.eventId)
                         }
                     )
                 }
@@ -1759,7 +1780,11 @@ private fun MessageBubbleRow(
     voicePlaybackState: VoicePlaybackState = VoicePlaybackState(),
     onVoicePlayPause: () -> Unit = {},
     onVoiceSeek: (Float) -> Unit = {},
-    onVoiceCycleSpeed: () -> Unit = {}
+    onVoiceCycleSpeed: () -> Unit = {},
+    voiceTranscriptState: VoiceTranscriptUiState? = null,
+    onTranscribeVoice: (Boolean) -> Unit = {},
+    onCopyTranscript: (String) -> Unit = {},
+    onClearTranscript: () -> Unit = {}
 ) {
     val outerCorner = 22.dp
     val innerCorner = 6.dp
@@ -2176,7 +2201,12 @@ private fun MessageBubbleRow(
                             speed = voicePlaybackState.speed,
                             onPlayPause = onVoicePlayPause,
                             onSeek = onVoiceSeek,
-                            onCycleSpeed = onVoiceCycleSpeed
+                            onCycleSpeed = onVoiceCycleSpeed,
+                            transcriptState = voiceTranscriptState,
+                            onTranscribeClick = { onTranscribeVoice(false) },
+                            onRetryTranscribe = { onTranscribeVoice(true) },
+                            onCopyTranscript = onCopyTranscript,
+                            onClearTranscript = onClearTranscript
                         )
                         if (message.reactions.isNotEmpty()) {
                             Row(
@@ -2694,13 +2724,14 @@ private fun VoiceMessageBubbleContent(
     speed: Float,
     onPlayPause: () -> Unit,
     onSeek: (Float) -> Unit,
-    onCycleSpeed: () -> Unit
+    onCycleSpeed: () -> Unit,
+    transcriptState: VoiceTranscriptUiState? = null,
+    onTranscribeClick: () -> Unit = {},
+    onRetryTranscribe: () -> Unit = {},
+    onCopyTranscript: (String) -> Unit = {},
+    onClearTranscript: () -> Unit = {}
 ) {
-    val activeBarColor = if (isMine) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
+    val activeBarColor = MaterialTheme.colorScheme.primary
     val inactiveBarColor = textColor.copy(alpha = 0.25f)
     val playBtnColor = if (isPlaying) {
         MaterialTheme.colorScheme.primary
@@ -2715,103 +2746,300 @@ private fun VoiceMessageBubbleContent(
         MaterialTheme.colorScheme.onPrimaryContainer
     }
     val playShape = if (isPlaying) MaterialShapes.Cookie9Sided.toShape() else CircleShape
+    val isTranscribing = transcriptState is VoiceTranscriptUiState.Decoding ||
+        transcriptState is VoiceTranscriptUiState.Transcribing
+    val isTranscriptExpanded = (transcriptState as? VoiceTranscriptUiState.Ready)?.expanded == true
 
-    Row(
-        modifier = Modifier
-            .widthIn(min = 210.dp, max = 276.dp)
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    Column(
+        modifier = Modifier.widthIn(min = 216.dp, max = 284.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Surface(
-            shape = playShape,
-            color = playBtnColor,
-            contentColor = playBtnContent,
-            shadowElevation = 0.dp,
+        Row(
             modifier = Modifier
-                .size(44.dp)
-                .clip(playShape)
-                .clickable(enabled = !isLoading, onClick = onPlayPause)
+                .fillMaxWidth()
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                if (isLoading) {
-                    ContainedLoadingIndicator(modifier = Modifier.size(26.dp))
-                } else {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = stringResource(
-                            if (isPlaying) R.string.voice_pause else R.string.voice_play
-                        ),
-                        modifier = Modifier.size(24.dp)
+            Surface(
+                shape = playShape,
+                color = playBtnColor,
+                contentColor = playBtnContent,
+                shadowElevation = 0.dp,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(playShape)
+                    .clickable(enabled = !isLoading, onClick = onPlayPause)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (isLoading) {
+                        ContainedLoadingIndicator(modifier = Modifier.size(26.dp))
+                    } else {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = stringResource(
+                                if (isPlaying) R.string.voice_pause else R.string.voice_play
+                            ),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(28.dp)
+                        .pointerInput(bars.size, isActive) {
+                            detectTapGestures { offset ->
+                                if (isActive && size.width > 0) {
+                                    onSeek((offset.x / size.width.toFloat()).coerceIn(0f, 1f))
+                                } else {
+                                    onPlayPause()
+                                }
+                            }
+                        },
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    bars.forEachIndexed { idx, value ->
+                        val barFrac = (idx.toFloat() + 0.5f) / bars.size.coerceAtLeast(1).toFloat()
+                        val played = isActive && barFrac <= progress
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height((4f + 22f * value.coerceIn(0.14f, 1f)).dp)
+                                .clip(CircleShape)
+                                .background(if (played) activeBarColor else inactiveBarColor)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = currentTimeLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                        color = textColor.copy(alpha = 0.78f),
+                        maxLines = 1
                     )
+                    if (isActive) {
+                        val speedText = when {
+                            speed < 1.25f -> "1×"
+                            speed < 1.75f -> "1.5×"
+                            else -> "2×"
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = textColor.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(onClick = onCycleSpeed)
+                        ) {
+                            Text(
+                                text = speedText,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = textColor,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    // M3E compact Transcribe / Toggle Transcript pill
+                    Surface(
+                        shape = if (isTranscribing) MaterialShapes.Cookie9Sided.toShape() else CircleShape,
+                        color = if (isTranscriptExpanded || isTranscribing) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            textColor.copy(alpha = 0.12f)
+                        },
+                        contentColor = if (isTranscriptExpanded || isTranscribing) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            textColor
+                        },
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onTranscribeClick)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = when {
+                                    isTranscribing -> Icons.Rounded.Close
+                                    isTranscriptExpanded -> Icons.Rounded.ExpandLess
+                                    else -> Icons.Rounded.Subtitles
+                                },
+                                contentDescription = stringResource(R.string.asr_transcribe_action),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = when {
+                                    transcriptState is VoiceTranscriptUiState.Decoding -> "…"
+                                    transcriptState is VoiceTranscriptUiState.Transcribing ->
+                                        "${(transcriptState.progress * 100).toInt()}%"
+                                    else -> "→A"
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(28.dp)
-                    .pointerInput(bars.size, isActive) {
-                        detectTapGestures { offset ->
-                            if (isActive && size.width > 0) {
-                                onSeek((offset.x / size.width.toFloat()).coerceIn(0f, 1f))
-                            } else {
-                                onPlayPause()
+        AnimatedVisibility(visible = transcriptState != null && (transcriptState !is VoiceTranscriptUiState.Ready || transcriptState.expanded)) {
+            when (val st = transcriptState) {
+                is VoiceTranscriptUiState.Decoding -> {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.52f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.asr_status_decoding),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = textColor.copy(alpha = 0.8f)
+                            )
+                            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+
+                is VoiceTranscriptUiState.Transcribing -> {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.52f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.asr_status_transcribing, (st.progress * 100).toInt()),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = textColor.copy(alpha = 0.8f)
+                            )
+                            LinearWavyProgressIndicator(
+                                progress = { st.progress.coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+
+                is VoiceTranscriptUiState.Ready -> {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.58f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = st.text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = textColor
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = textColor.copy(alpha = 0.1f)
+                                ) {
+                                    Text(
+                                        text = languageDisplayName(st.languageCode),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = textColor.copy(alpha = 0.78f),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = stringResource(R.string.timeline_action_copy),
+                                    tint = textColor.copy(alpha = 0.75f),
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .clickable { onCopyTranscript(st.text) }
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = stringResource(R.string.asr_retry_action),
+                                    tint = textColor.copy(alpha = 0.75f),
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .clickable(onClick = onRetryTranscribe)
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = stringResource(R.string.asr_clear_transcript),
+                                    tint = textColor.copy(alpha = 0.65f),
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .clickable(onClick = onClearTranscript)
+                                )
                             }
                         }
-                    },
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                bars.forEachIndexed { idx, value ->
-                    val barFrac = (idx.toFloat() + 0.5f) / bars.size.coerceAtLeast(1).toFloat()
-                    val played = isActive && barFrac <= progress
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height((4f + 22f * value.coerceIn(0.14f, 1f)).dp)
-                            .clip(CircleShape)
-                            .background(if (played) activeBarColor else inactiveBarColor)
-                    )
+                    }
                 }
-            }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = currentTimeLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                    color = textColor.copy(alpha = 0.78f),
-                    maxLines = 1
-                )
-                if (isActive) {
-                    val speedText = when {
-                        speed < 1.25f -> "1×"
-                        speed < 1.75f -> "1.5×"
-                        else -> "2×"
-                    }
+                is VoiceTranscriptUiState.Error -> {
                     Surface(
-                        shape = CircleShape,
-                        color = textColor.copy(alpha = 0.14f),
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable(onClick = onCycleSpeed)
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = speedText,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = textColor,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = st.message,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = stringResource(R.string.asr_retry_action),
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onRetryTranscribe)
+                            )
+                        }
                     }
                 }
+
+                null -> Unit
             }
         }
     }

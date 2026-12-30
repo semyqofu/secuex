@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.AlertDialog
@@ -101,6 +102,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.semyqofu.secuex.MainUiState
 import com.semyqofu.secuex.R
 import com.semyqofu.secuex.RoomFilter
+import com.semyqofu.secuex.asr.AsrModelStorageState
+import com.semyqofu.secuex.asr.TINYASR_LANGUAGE_PACKS
+import com.semyqofu.secuex.asr.formatModelSizeMb
+import com.semyqofu.secuex.asr.languageDisplayName
 import com.semyqofu.secuex.matrix.CustomChatFolder
 import com.semyqofu.secuex.matrix.DEFAULT_DOUBLE_TAP_REACTION
 import com.semyqofu.secuex.matrix.DEFAULT_QUICK_REACTIONS
@@ -152,6 +157,13 @@ fun SettingsScreen(
     onScrollHapticsEnabledChange: (Boolean) -> Unit = {},
     onScrollHapticStepDpChange: (Int) -> Unit = {},
     onHapticStrengthChange: (HapticStrength) -> Unit = {},
+    asrModelState: AsrModelStorageState = AsrModelStorageState(),
+    isAsrNativeAvailable: Boolean = false,
+    onOpenAsrPacks: () -> Unit = {},
+    onAsrPreferredLanguageChange: (String) -> Unit = {},
+    onAsrAutoDetectChange: (Boolean) -> Unit = {},
+    onAsrParagraphsChange: (Boolean) -> Unit = {},
+    onAsrBeamSizeChange: (Int) -> Unit = {},
     onRepublishE2eeKeys: () -> Unit,
     onRetrySync: () -> Unit,
     onSignOut: () -> Unit
@@ -1291,6 +1303,201 @@ fun SettingsScreen(
                             ) {
                                 Text(stringResource(R.string.e2ee_sync_keys))
                             }
+                        }
+                    }
+                }
+
+                // Voice Transcription (TinyASR) M3E Card
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val downloadedPacks = TINYASR_LANGUAGE_PACKS.filter {
+                        it.id in asrModelState.downloadedPackIds
+                    }
+                    val downloadedLangs = downloadedPacks.flatMap { it.languages }.distinct()
+                    Column(
+                        modifier = Modifier.padding(SecuexSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(SecuexSpacing.sm)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(SecuexSpacing.xs)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Subtitles,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_asr_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = if (downloadedPacks.isNotEmpty() && isAsrNativeAvailable) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                contentColor = if (downloadedPacks.isNotEmpty() && isAsrNativeAvailable) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            ) {
+                                Text(
+                                    text = when {
+                                        !isAsrNativeAvailable -> stringResource(R.string.asr_badge_not_built)
+                                        downloadedPacks.isEmpty() -> stringResource(R.string.asr_badge_empty)
+                                        else -> formatModelSizeMb(asrModelState.totalDiskBytes)
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(R.string.settings_asr_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        if (downloadedLangs.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = stringResource(R.string.settings_asr_default_lang),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = prefs.asrPreferredLanguage.isBlank(),
+                                        onClick = {
+                                            haptics.tick()
+                                            onAsrPreferredLanguageChange("")
+                                        },
+                                        label = { Text(stringResource(R.string.asr_lang_auto)) }
+                                    )
+                                    downloadedLangs.forEach { code ->
+                                        FilterChip(
+                                            selected = prefs.asrPreferredLanguage.equals(code, ignoreCase = true),
+                                            onClick = {
+                                                haptics.tick()
+                                                onAsrPreferredLanguageChange(code)
+                                            },
+                                            label = { Text(languageDisplayName(code)) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(
+                                    text = stringResource(R.string.settings_asr_autodetect),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    text = if (asrModelState.hasLidModel) {
+                                        stringResource(R.string.settings_asr_autodetect_ready)
+                                    } else {
+                                        stringResource(R.string.settings_asr_autodetect_download)
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = prefs.asrAutoDetect && asrModelState.hasLidModel,
+                                onCheckedChange = { enabled ->
+                                    haptics.tick()
+                                    onAsrAutoDetectChange(enabled)
+                                }
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(
+                                    text = stringResource(R.string.settings_asr_paragraphs),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    text = if (asrModelState.hasParaModel) {
+                                        stringResource(R.string.settings_asr_paragraphs_ready)
+                                    } else {
+                                        stringResource(R.string.settings_asr_paragraphs_download)
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = prefs.asrParagraphFormatting && asrModelState.hasParaModel,
+                                onCheckedChange = { enabled ->
+                                    haptics.tick()
+                                    onAsrParagraphsChange(enabled)
+                                }
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(
+                                    text = stringResource(R.string.settings_asr_fast_mode),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_asr_fast_mode_subtitle),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = prefs.asrBeamSize <= 1,
+                                onCheckedChange = { fast ->
+                                    haptics.tick()
+                                    onAsrBeamSizeChange(if (fast) 1 else 4)
+                                }
+                            )
+                        }
+
+                        FilledTonalButton(
+                            onClick = {
+                                haptics.click()
+                                onOpenAsrPacks()
+                            },
+                            shapes = ButtonDefaults.shapes(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (downloadedPacks.isEmpty()) {
+                                    stringResource(R.string.settings_asr_download_packs)
+                                } else {
+                                    stringResource(R.string.settings_asr_manage_packs, downloadedPacks.size)
+                                }
+                            )
                         }
                     }
                 }

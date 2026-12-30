@@ -17,10 +17,44 @@ android {
         applicationId = "com.semyqofu.secuex"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        val hasTinyAsrPrebuilt = file("src/main/cpp/prebuilt/arm64-v8a/libtinyasr.a").exists()
+        if (hasTinyAsrPrebuilt) {
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+                if (file("src/main/cpp/prebuilt/x86_64/libtinyasr.a").exists()) {
+                    abiFilters += listOf("x86_64")
+                }
+            }
+            externalNativeBuild {
+                cmake {
+                    cppFlags += listOf("-std=c++17")
+                }
+            }
+        }
+    }
+
+    if (file("src/main/cpp/prebuilt/arm64-v8a/libtinyasr.a").exists()) {
+        val sdkDir = providers.environmentVariable("ANDROID_HOME").orNull
+            ?: providers.environmentVariable("ANDROID_SDK_ROOT").orNull
+            ?: "${System.getProperty("user.home")}/Android/Sdk"
+        val installedNdk = file("$sdkDir/ndk").listFiles()
+            ?.filter { it.isDirectory }
+            ?.maxByOrNull { it.name }
+            ?.name
+        if (installedNdk != null) {
+            ndkVersion = installedNdk
+        }
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1+"
+            }
+        }
     }
 
     buildTypes {

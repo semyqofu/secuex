@@ -309,4 +309,47 @@
     <string name="voice_record_failed">Не удалось начать запись</string>
     <string name="voice_play_failed">Не удалось воспроизвести аудио</string>
     <string name="msg_voice_failed">Не удалось отправить голосовое сообщение</string>
+
+    <!-- Расшифровка голосовых (TinyASR) -->
+    <string name="settings_asr_title">Расшифровка голосовых</string>
+    <string name="settings_asr_subtitle">Офлайн-распознавание на базе TinyASR. Изначально модели не скачиваются — выберите только нужные языки.</string>
+    <string name="settings_asr_default_lang">Язык по умолчанию</string>
+    <string name="asr_lang_auto">Авто</string>
+    <string name="settings_asr_autodetect">Автоопределение языка</string>
+    <string name="settings_asr_autodetect_ready">Использует tinylid для выбора из скачанных языков</string>
+    <string name="settings_asr_autodetect_download">Скачает дополнение tinylid (~3.7 MB)</string>
+    <string name="settings_asr_paragraphs">Разбивка на абзацы</string>
+    <string name="settings_asr_paragraphs_ready">Форматирует длинные голосовые через tinypar</string>
+    <string name="settings_asr_paragraphs_download">Скачает дополнение tinypar (~0.7 MB)</string>
+    <string name="settings_asr_fast_mode">Быстрый режим</string>
+    <string name="settings_asr_fast_mode_subtitle">Жадный декодер (beam=1) — быстрее, чуть ниже точность</string>
+    <string name="settings_asr_download_packs">Скачать языковые паки</string>
+    <string name="settings_asr_manage_packs">Языковые паки (%1$d)</string>
+    <string name="asr_badge_not_built">Нужна сборка .so</string>
+    <string name="asr_badge_empty">Не скачано</string>
+    <string name="asr_sheet_title">Языковые паки</string>
+    <string name="asr_storage_used">Занято %1$s на устройстве</string>
+    <string name="asr_storage_none">Модели не скачаны</string>
+    <string name="asr_prompt_download_needed">Сначала скачайте нужный языковой пак, чтобы расшифровывать голосовые офлайн.</string>
+    <string name="asr_native_missing">Нативная библиотека TinyASR ещё не собрана. Запустите scripts/build-tinyasr.sh после установки NDK, rustup и cargo-ndk.</string>
+    <string name="asr_native_missing_short">Нативный движок (libsecuex_asr.so) ещё не собран — паки уже можно скачивать.</string>
+    <string name="asr_search_packs_hint">Поиск по языку или коду (ru, en, ja)</string>
+    <string name="asr_section_downloaded">Скачанные</string>
+    <string name="asr_section_addons">Дополнения</string>
+    <string name="asr_section_recommended">Рекомендуемые</string>
+    <string name="asr_section_all_packs">Все языковые паки</string>
+    <string name="asr_helper_lid_title">Определение языка (tinylid)</string>
+    <string name="asr_helper_lid_subtitle">Автоматически определяет язык речи</string>
+    <string name="asr_helper_para_title">Абзацы (tinypar)</string>
+    <string name="asr_helper_para_subtitle">Разбивает длинные расшифровки на абзацы</string>
+    <string name="asr_download_pack">Скачать пак</string>
+    <string name="asr_delete_pack">Удалить пак</string>
+    <string name="asr_transcribe_action">Расшифровать голосовое</string>
+    <string name="asr_retry_action">Расшифровать заново</string>
+    <string name="asr_clear_transcript">Удалить расшифровку</string>
+    <string name="asr_status_decoding">Декодирование аудио…</string>
+    <string name="asr_status_transcribing">Расшифровка… %1$d%%</string>
+    <string name="asr_empty_speech">Речь не распознана</string>
+    <string name="asr_error_audio_download">Не удалось скачать голосовое сообщение</string>
+    <string name="asr_error_generic">Ошибка расшифровки</string>
 </resources>

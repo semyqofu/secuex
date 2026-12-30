@@ -6,6 +6,9 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
+import com.semyqofu.secuex.asr.TinyAsrEngine
+import com.semyqofu.secuex.asr.TinyAsrModelManager
+import com.semyqofu.secuex.asr.VoiceTranscriptStore
 import com.semyqofu.secuex.matrix.IncomingNotificationEvent
 import com.semyqofu.secuex.matrix.MatrixRepository
 import com.semyqofu.secuex.matrix.SessionStorage
@@ -30,10 +33,25 @@ class SecuexApp : Application(), ImageLoaderFactory {
     lateinit var repository: MatrixRepository
         private set
 
+    lateinit var asrModelManager: TinyAsrModelManager
+        private set
+
+    lateinit var asrEngine: TinyAsrEngine
+        private set
+
+    lateinit var transcriptStore: VoiceTranscriptStore
+        private set
+
     override fun onCreate() {
         super.onCreate()
         storage = SessionStorage(this)
         repository = MatrixRepository(storage)
+        asrModelManager = TinyAsrModelManager(this)
+        asrEngine = TinyAsrEngine(asrModelManager)
+        asrModelManager.onModelsChanged = { changedId ->
+            asrEngine.invalidateIfChanged(changedId)
+        }
+        transcriptStore = VoiceTranscriptStore(this)
         SecuexNotificationHelper.ensureChannels(this, repository.preferences.value.languageTag)
         observeNotificationsAndService()
     }

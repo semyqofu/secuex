@@ -309,4 +309,47 @@
     <string name="voice_record_failed">Could not start recording</string>
     <string name="voice_play_failed">Could not play audio message</string>
     <string name="msg_voice_failed">Failed to send voice message</string>
+
+    <!-- Voice Transcription (TinyASR) -->
+    <string name="settings_asr_title">Voice transcription</string>
+    <string name="settings_asr_subtitle">Offline speech-to-text powered by TinyASR. No models are downloaded until you choose a language pack.</string>
+    <string name="settings_asr_default_lang">Default language</string>
+    <string name="asr_lang_auto">Auto</string>
+    <string name="settings_asr_autodetect">Auto-detect language</string>
+    <string name="settings_asr_autodetect_ready">Uses tinylid to pick from downloaded languages</string>
+    <string name="settings_asr_autodetect_download">Downloads tinylid add-on (~3.7 MB)</string>
+    <string name="settings_asr_paragraphs">Paragraph formatting</string>
+    <string name="settings_asr_paragraphs_ready">Breaks long transcripts with tinypar</string>
+    <string name="settings_asr_paragraphs_download">Downloads tinypar add-on (~0.7 MB)</string>
+    <string name="settings_asr_fast_mode">Fast mode</string>
+    <string name="settings_asr_fast_mode_subtitle">Uses greedy decoding (beam=1) for quicker results</string>
+    <string name="settings_asr_download_packs">Download language packs</string>
+    <string name="settings_asr_manage_packs">Manage language packs (%1$d)</string>
+    <string name="asr_badge_not_built">Native pending</string>
+    <string name="asr_badge_empty">Not downloaded</string>
+    <string name="asr_sheet_title">Language packs</string>
+    <string name="asr_storage_used">Using %1$s on device</string>
+    <string name="asr_storage_none">No models downloaded</string>
+    <string name="asr_prompt_download_needed">Download a language pack first to transcribe voice messages offline.</string>
+    <string name="asr_native_missing">TinyASR native library is not built yet. Run scripts/build-tinyasr.sh after installing NDK, rustup, and cargo-ndk.</string>
+    <string name="asr_native_missing_short">Native engine (libsecuex_asr.so) is not built yet — packs can still be downloaded now.</string>
+    <string name="asr_search_packs_hint">Search language or code (e.g. ru, en, ja)</string>
+    <string name="asr_section_downloaded">Downloaded</string>
+    <string name="asr_section_addons">Optional add-ons</string>
+    <string name="asr_section_recommended">Recommended</string>
+    <string name="asr_section_all_packs">All language packs</string>
+    <string name="asr_helper_lid_title">Language detection (tinylid)</string>
+    <string name="asr_helper_lid_subtitle">Automatically picks the spoken language</string>
+    <string name="asr_helper_para_title">Paragraph breaks (tinypar)</string>
+    <string name="asr_helper_para_subtitle">Formats long messages into paragraphs</string>
+    <string name="asr_download_pack">Download pack</string>
+    <string name="asr_delete_pack">Delete pack</string>
+    <string name="asr_transcribe_action">Transcribe voice message</string>
+    <string name="asr_retry_action">Transcribe again</string>
+    <string name="asr_clear_transcript">Delete transcript</string>
+    <string name="asr_status_decoding">Decoding audio…</string>
+    <string name="asr_status_transcribing">Transcribing… %1$d%%</string>
+    <string name="asr_empty_speech">No speech detected</string>
+    <string name="asr_error_audio_download">Could not download voice message</string>
+    <string name="asr_error_generic">Transcription failed</string>
 </resources>

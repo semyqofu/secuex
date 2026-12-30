@@ -2,6 +2,7 @@
 -keepattributes *Annotation*
 
 -keep class com.semyqofu.secuex.matrix.** { *; }
+-keep class com.semyqofu.secuex.asr.** { *; }
 -keep class com.semyqofu.secuex.ui.theme.ThemeMode { *; }
 -keep class com.semyqofu.secuex.ui.theme.AccentPreset { *; }
 -keep class com.semyqofu.secuex.ui.haptics.HapticStrength { *; }
