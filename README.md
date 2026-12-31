@@ -7,7 +7,7 @@ A pure-Kotlin **Matrix** client for Android designed in **Material 3 Expressive 
 ![Compose](https://img.shields.io/badge/Jetpack_Compose-M3_Expressive-4285F4?logo=jetpackcompose&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-blue.svg)
 
-> **Русский:** Secuex — Matrix-клиент на чистом Kotlin в дизайне Material 3 Expressive (M3E) с оптимистичной отправкой сообщений, E2EE (Olm/Megolm без Rust SDK), фоновым онлайном и уведомлениями, своими папками, мгновенной сменой языка без моргания и настроенным виброоткликом.
+> **Русский:** Полная документация на русском языке доступна в [README.ru.md](README.ru.md).
 
 ---
 
@@ -18,7 +18,16 @@ A pure-Kotlin **Matrix** client for Android designed in **Material 3 Expressive 
 - **Optimistic sending:** messages appear immediately in the timeline while being sent in the background.
 - **Rich chat interactions:** swipe-to-reply (left on incoming, right on outgoing), message editing, deletion (redaction), read receipts, typing indicators, and pagination for older history.
 - **Customizable quick reactions:** pick from presets or add your own custom emoji (up to 8) directly in Settings; shown in the M3E long-press message action sheet.
+- **Voice messages:** record with a live waveform (`.m4a` AAC, 48 kHz mono), play back with waveform scrubbing and `1× / 1.5× / 2×` speed control.
 - **Images & file attachments:** inline previews, animated GIF support (`Coil`), M3E media viewer, and file downloads saved directly to `Downloads/Secuex` with original format preservation and cached open-if-downloaded behavior.
+
+### Offline Voice Transcription (TinyASR)
+- Runs entirely **on-device** using **[dkaraush/tinyasr](https://github.com/dkaraush/tinyasr)** v10 (`libsecuex_asr.so`, **2.0 MB**, `arm64-v8a`, 16 KB page-size aligned) with big-core thread pinning.
+- Decodes `.m4a`/AAC, `.ogg`/Opus, and other Android-supported audio formats to `16 kHz mono float32 PCM` via built-in `MediaExtractor` + `MediaCodec`.
+- Works with **E2EE encrypted voice messages** by reusing Secuex's existing attachment decryption pipeline.
+- **No models are bundled in the APK** — nothing is downloaded initially. Choose only what you need from **38 quantized INT4 language packs** (~29–38 MB each) hosted at `TelegramMessenger/TinyASR`, with search, locale-based recommendations, `LinearWavyProgressIndicator`, cancellation, and deletion.
+- Optional add-ons: **`tinylid`** (~3.7 MB) for automatic spoken-language detection and **`tinypar`** (~0.7 MB) for paragraph formatting. `silero_vad.onnx` (~1.9 MB) downloads automatically with the first pack and is deleted when the last pack is removed.
+- Transcripts are cached locally per `eventId` with copy, re-transcribe, and delete actions.
 
 ### Pure-Kotlin End-to-End Encryption (E2EE)
 - Implemented in Kotlin using **Bouncy Castle** (`bcprov-jdk18on`) — no native Rust SDK dependency.
@@ -110,7 +119,10 @@ app/src/main/java/com/semyqofu/secuex/
 ### Commands
 
 ```bash
-# Run unit tests (OlmMegolmTest, MatrixApiClientTest, MatrixSyncParserTest)
+# Build native TinyASR static library (fetches only ~750 KB of source, no models/)
+./scripts/build-tinyasr.sh arm64-v8a
+
+# Run unit tests (OlmMegolmTest, MatrixApiClientTest, MatrixSyncParserTest, TinyAsrModelsTest)
 ./gradlew testDebugUnitTest
 
 # Build debug APK
@@ -128,7 +140,8 @@ app/src/main/java/com/semyqofu/secuex/
 
 | Permission | Purpose |
 | --- | --- |
-| `INTERNET`, `ACCESS_NETWORK_STATE` | Matrix server communication & network reconnect detection |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Matrix server communication, on-demand ASR pack downloads & reconnect detection |
+| `RECORD_AUDIO` | Voice message recording |
 | `POST_NOTIFICATIONS` | Incoming message & invite alerts (Android 13+) |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_REMOTE_MESSAGING` | Persistent background sync to stay online |
 | `RECEIVE_BOOT_COMPLETED` | Restart background sync after reboot or update |
