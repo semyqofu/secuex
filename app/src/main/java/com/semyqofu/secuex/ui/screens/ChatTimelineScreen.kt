@@ -180,6 +180,8 @@ import com.semyqofu.secuex.matrix.DEFAULT_SCROLL_HAPTIC_STEP_DP
 import com.semyqofu.secuex.matrix.DeliveryStatus
 import com.semyqofu.secuex.matrix.MAX_SCROLL_HAPTIC_STEP_DP
 import com.semyqofu.secuex.matrix.MIN_SCROLL_HAPTIC_STEP_DP
+import androidx.compose.ui.draw.rotate
+import com.semyqofu.secuex.ui.components.ReactionEmojiPickerPanel
 import com.semyqofu.secuex.matrix.MessageReaction
 import com.semyqofu.secuex.matrix.MxcUrlResolver
 import com.semyqofu.secuex.matrix.RoomStateData
@@ -215,6 +217,7 @@ fun ChatTimelineScreen(
     myUserId: String,
     homeserverUrl: String,
     localRoomAvatarPath: String? = null,
+    savedDraft: String = "",
     downloadedFileKeys: Set<String> = emptySet(),
     quickReactions: List<String> = DEFAULT_QUICK_REACTIONS,
     doubleTapReaction: String = DEFAULT_DOUBLE_TAP_REACTION,
@@ -256,7 +259,7 @@ fun ChatTimelineScreen(
         enabled = scrollHapticsEnabled,
         stepDp = scrollHapticStepDp
     )
-    var draft by remember(roomData.summary.roomId) { mutableStateOf("") }
+    var draft by remember(roomData.summary.roomId) { mutableStateOf(savedDraft) }
     var pendingAttachment by remember(roomData.summary.roomId) { mutableStateOf<PendingComposerAttachment?>(null) }
     var showAttachMenu by remember { mutableStateOf(false) }
     var actionTargetMessage by remember { mutableStateOf<TimelineMessage?>(null) }
@@ -951,7 +954,7 @@ fun ChatTimelineScreen(
                             }
                             IconButton(onClick = {
                                 onSetEditing(null)
-                                draft = ""
+                                draft = savedDraft
                             }) {
                                 Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.timeline_cancel_edit))
                             }
@@ -1340,8 +1343,10 @@ fun ChatTimelineScreen(
                             pendingAttachment = null
                             if (editTarget != null) {
                                 onEditMessage(editTarget, toSend)
+                                draft = savedDraft
                             } else if (chosen != null) {
                                 val caption = toSend.takeIf { it.isNotBlank() }
+                                onComposerTextChanged("")
                                 if (chosen.isPhoto) {
                                     onPickImage(chosen.uri, caption)
                                 } else {
@@ -1473,8 +1478,14 @@ fun ChatTimelineScreen(
                     .padding(bottom = SecuexSpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // M3E Floating Reaction Pill
+                // M3E Floating Reaction Pill + expandable full emoji picker
+                var isEmojiPickerExpanded by remember(target.eventId) { mutableStateOf(false) }
                 val activeQuickReactions = quickReactions.ifEmpty { DEFAULT_QUICK_REACTIONS }
+                val arrowRotation by animateFloatAsState(
+                    targetValue = if (isEmojiPickerExpanded) 180f else 0f,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "reaction_expand_arrow"
+                )
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1502,36 +1513,97 @@ fun ChatTimelineScreen(
                             }
                         }
                     }
-                    if (activeQuickReactions.size <= 6) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            activeQuickReactions.forEach { renderReactionButton(it) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (activeQuickReactions.size <= 6) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                activeQuickReactions.forEach { renderReactionButton(it) }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                activeQuickReactions.forEach { renderReactionButton(it) }
+                            }
                         }
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            onClick = {
+                                haptics.click()
+                                isEmojiPickerExpanded = !isEmojiPickerExpanded
+                            },
+                            shape = CircleShape,
+                            color = if (isEmojiPickerExpanded) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                            contentColor = if (isEmojiPickerExpanded) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(38.dp)
                         ) {
-                            activeQuickReactions.forEach { renderReactionButton(it) }
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = stringResource(
+                                        if (isEmojiPickerExpanded) {
+                                            R.string.reaction_picker_collapse
+                                        } else {
+                                            R.string.reaction_picker_expand
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .rotate(arrowRotation)
+                                )
+                            }
                         }
                     }
                 }
 
-                // Target message context snippet
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth()
+                AnimatedVisibility(
+                    visible = isEmojiPickerExpanded,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
                 ) {
+                    ReactionEmojiPickerPanel(
+                        excludedQuickReactions = activeQuickReactions.toSet(),
+                        reactedByMe = target.reactions.filter { it.reactedByMe }.map { it.emoji }.toSet(),
+                        onEmojiSelected = { emoji ->
+                            haptics.reaction()
+                            onToggleReaction(target, emoji)
+                            actionTargetMessage = null
+                        }
+                    )
+                }
+
+                // Target message context snippet + actions (collapsed while full emoji picker is open)
+                AnimatedVisibility(
+                    visible = !isEmojiPickerExpanded,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1661,6 +1733,8 @@ fun ChatTimelineScreen(
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                             )
                         }
+                    }
+                }
                     }
                 }
             }
@@ -2009,9 +2083,24 @@ private fun MessageBubbleRow(
                 ) {
                     // Quoted Reply Block
                     if (message.replyToEventId != null) {
+                        val quoteBg = if (isMine) {
+                            textColor.copy(alpha = 0.12f)
+                        } else {
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
+                        }
+                        val quoteAccent = if (isMine) {
+                            textColor
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
+                        val quoteBodyColor = if (isMine) {
+                            textColor.copy(alpha = 0.85f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                         Surface(
                             shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                            color = quoteBg,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = if (hasImage) 4.dp else 0.dp)
@@ -2024,20 +2113,20 @@ private fun MessageBubbleRow(
                                     modifier = Modifier
                                         .width(2.5.dp)
                                         .height(26.dp)
-                                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                        .background(quoteAccent.copy(alpha = if (isMine) 0.85f else 1f), CircleShape)
                                 )
                                 Column {
                                     Text(
                                         text = message.replyToSenderName ?: stringResource(R.string.timeline_quoted_message),
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = quoteAccent,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = message.replyToBody ?: stringResource(R.string.timeline_original_event),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = quoteBodyColor,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -2900,11 +2989,21 @@ private fun VoiceMessageBubbleContent(
         }
 
         AnimatedVisibility(visible = transcriptState != null && (transcriptState !is VoiceTranscriptUiState.Ready || transcriptState.expanded)) {
+            val transcriptBg = if (isMine) {
+                textColor.copy(alpha = 0.12f)
+            } else {
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
+            }
+            val transcriptChipBg = if (isMine) {
+                textColor.copy(alpha = 0.14f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
+            }
             when (val st = transcriptState) {
                 is VoiceTranscriptUiState.Decoding -> {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.52f),
+                        color = transcriptBg,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -2914,9 +3013,13 @@ private fun VoiceMessageBubbleContent(
                             Text(
                                 text = stringResource(R.string.asr_status_decoding),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = textColor.copy(alpha = 0.8f)
+                                color = textColor.copy(alpha = 0.85f)
                             )
-                            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            LinearWavyProgressIndicator(
+                                color = textColor,
+                                trackColor = textColor.copy(alpha = 0.22f),
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }
@@ -2924,7 +3027,7 @@ private fun VoiceMessageBubbleContent(
                 is VoiceTranscriptUiState.Transcribing -> {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.52f),
+                        color = transcriptBg,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -2934,10 +3037,12 @@ private fun VoiceMessageBubbleContent(
                             Text(
                                 text = stringResource(R.string.asr_status_transcribing, (st.progress * 100).toInt()),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = textColor.copy(alpha = 0.8f)
+                                color = textColor.copy(alpha = 0.85f)
                             )
                             LinearWavyProgressIndicator(
                                 progress = { st.progress.coerceIn(0f, 1f) },
+                                color = textColor,
+                                trackColor = textColor.copy(alpha = 0.22f),
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -2947,7 +3052,7 @@ private fun VoiceMessageBubbleContent(
                 is VoiceTranscriptUiState.Ready -> {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.58f),
+                        color = transcriptBg,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -2966,12 +3071,12 @@ private fun VoiceMessageBubbleContent(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = textColor.copy(alpha = 0.1f)
+                                    color = transcriptChipBg
                                 ) {
                                     Text(
                                         text = languageDisplayName(st.languageCode),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = textColor.copy(alpha = 0.78f),
+                                        color = textColor.copy(alpha = 0.88f),
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -2979,7 +3084,7 @@ private fun VoiceMessageBubbleContent(
                                 Icon(
                                     imageVector = Icons.Rounded.ContentCopy,
                                     contentDescription = stringResource(R.string.timeline_action_copy),
-                                    tint = textColor.copy(alpha = 0.75f),
+                                    tint = textColor.copy(alpha = 0.84f),
                                     modifier = Modifier
                                         .size(18.dp)
                                         .clip(CircleShape)
@@ -2988,7 +3093,7 @@ private fun VoiceMessageBubbleContent(
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
                                     contentDescription = stringResource(R.string.asr_retry_action),
-                                    tint = textColor.copy(alpha = 0.75f),
+                                    tint = textColor.copy(alpha = 0.84f),
                                     modifier = Modifier
                                         .size(18.dp)
                                         .clip(CircleShape)
@@ -2997,7 +3102,7 @@ private fun VoiceMessageBubbleContent(
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
                                     contentDescription = stringResource(R.string.asr_clear_transcript),
-                                    tint = textColor.copy(alpha = 0.65f),
+                                    tint = textColor.copy(alpha = 0.78f),
                                     modifier = Modifier
                                         .size(18.dp)
                                         .clip(CircleShape)

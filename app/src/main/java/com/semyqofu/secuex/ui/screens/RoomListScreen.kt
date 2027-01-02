@@ -406,6 +406,7 @@ fun RoomListScreen(
                                 isSelected = room.roomId == state.selectedRoomId,
                                 homeserverUrl = session?.homeserverUrl,
                                 localAvatarPath = state.localAvatars[room.roomId],
+                                draftText = state.roomDrafts[room.roomId],
                                 onClick = {
                                     haptics.click()
                                     onOpenRoom(room.roomId)
@@ -426,6 +427,7 @@ private fun RoomCard(
     isSelected: Boolean,
     homeserverUrl: String?,
     localAvatarPath: String?,
+    draftText: String? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -498,8 +500,11 @@ private fun RoomCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    val cleanDraft = draftText?.trim()?.replace('\n', ' ').orEmpty()
+                    val showDraft = room.typingUserIds.isEmpty() && cleanDraft.isNotEmpty()
                     val previewText = when {
                         room.typingUserIds.isNotEmpty() -> stringResource(R.string.rooms_typing)
+                        showDraft -> "${stringResource(R.string.rooms_draft_prefix)} $cleanDraft"
                         !room.isDirect && !room.lastMessageSender.isNullOrBlank() && room.lastMessagePreview.isNotBlank() ->
                             "${room.lastMessageSender}: ${room.lastMessagePreview}"
                         room.lastMessagePreview.isNotBlank() -> room.lastMessagePreview
@@ -508,12 +513,11 @@ private fun RoomCard(
                     Text(
                         text = previewText,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (room.typingUserIds.isNotEmpty()) {
-                            MaterialTheme.colorScheme.primary
-                        } else if (room.unreadCount > 0) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                        color = when {
+                            room.typingUserIds.isNotEmpty() -> MaterialTheme.colorScheme.primary
+                            showDraft -> MaterialTheme.colorScheme.error
+                            room.unreadCount > 0 -> MaterialTheme.colorScheme.onSurface
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

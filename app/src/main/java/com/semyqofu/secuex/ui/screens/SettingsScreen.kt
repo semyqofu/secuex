@@ -5,10 +5,15 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryChargingFull
@@ -85,6 +91,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -124,6 +131,17 @@ import com.semyqofu.secuex.ui.theme.SecuexSpacing
 import com.semyqofu.secuex.ui.theme.ThemeMode
 import java.text.BreakIterator
 import kotlin.math.roundToInt
+
+private enum class SettingsCategory(
+    val titleRes: Int,
+    val subtitleRes: Int
+) {
+    APPEARANCE(R.string.settings_cat_appearance, R.string.settings_cat_appearance_sub),
+    CHATS(R.string.settings_cat_chats, R.string.settings_cat_chats_sub),
+    NOTIFICATIONS_HAPTICS(R.string.settings_cat_notifications, R.string.settings_cat_notifications_sub),
+    VOICE(R.string.settings_cat_voice, R.string.settings_cat_voice_sub),
+    SECURITY_SYNC(R.string.settings_cat_security, R.string.settings_cat_security_sub)
+}
 
 private val REACTION_PRESETS = listOf(
     "👍", "❤️", "🔥", "😂", "🎉", "👀", "😮", "😢",
@@ -179,7 +197,12 @@ fun SettingsScreen(
         stepDp = prefs.scrollHapticStepDp
     )
 
+    var selectedCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
     var showEditNameDialog by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = selectedCategory != null) {
+        selectedCategory = null
+    }
     var showFolderEditor by remember { mutableStateOf(false) }
     var editingFolder by remember { mutableStateOf<CustomChatFolder?>(null) }
     var customEmojiInput by remember { mutableStateOf("") }
@@ -223,9 +246,21 @@ fun SettingsScreen(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             LargeTopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
+                title = {
+                    Text(
+                        stringResource(selectedCategory?.titleRes ?: R.string.settings_title)
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = {
+                            if (selectedCategory != null) {
+                                selectedCategory = null
+                            } else {
+                                onBack()
+                            }
+                        }
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.action_back)
@@ -247,6 +282,11 @@ fun SettingsScreen(
                 .navigationBarsPadding(),
             contentAlignment = Alignment.TopCenter
         ) {
+            AnimatedContent(
+                targetState = selectedCategory,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "settings_category_transition"
+            ) { activeCategory ->
             Column(
                 modifier = Modifier
                     .widthIn(max = 600.dp)
@@ -260,6 +300,7 @@ fun SettingsScreen(
                     LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
 
+                if (activeCategory == null) {
                 // Account Hero Card with Avatar & Name Editing
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
@@ -365,6 +406,92 @@ fun SettingsScreen(
                     }
                 }
 
+                // M3E Grouped Settings Categories
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    val categories = SettingsCategory.entries
+                    categories.forEachIndexed { index, category ->
+                        val shape = when {
+                            categories.size == 1 -> MaterialTheme.shapes.extraLarge
+                            index == 0 -> RoundedCornerShape(
+                                topStart = 24.dp,
+                                topEnd = 24.dp,
+                                bottomStart = 8.dp,
+                                bottomEnd = 8.dp
+                            )
+                            index == categories.lastIndex -> RoundedCornerShape(
+                                topStart = 8.dp,
+                                topEnd = 8.dp,
+                                bottomStart = 24.dp,
+                                bottomEnd = 24.dp
+                            )
+                            else -> RoundedCornerShape(8.dp)
+                        }
+                        val icon = when (category) {
+                            SettingsCategory.APPEARANCE -> Icons.Rounded.Palette
+                            SettingsCategory.CHATS -> Icons.Rounded.EmojiEmotions
+                            SettingsCategory.NOTIFICATIONS_HAPTICS -> Icons.Rounded.NotificationsActive
+                            SettingsCategory.VOICE -> Icons.Rounded.Subtitles
+                            SettingsCategory.SECURITY_SYNC -> Icons.Rounded.Lock
+                        }
+                        Surface(
+                            onClick = {
+                                haptics.click()
+                                selectedCategory = category
+                            },
+                            shape = shape,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = SecuexSpacing.md, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(SecuexSpacing.sm)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(21.dp)
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(category.titleRes),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = stringResource(category.subtitleRes),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+                } // end activeCategory == null (hub)
+
+                if (activeCategory == SettingsCategory.APPEARANCE) {
                 // M3E Appearance Card
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
@@ -530,6 +657,9 @@ fun SettingsScreen(
                     }
                 }
 
+                } // end APPEARANCE
+
+                if (activeCategory == SettingsCategory.CHATS) {
                 // Quick Reactions Card
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
@@ -887,6 +1017,9 @@ fun SettingsScreen(
                     }
                 }
 
+                } // end CHATS
+
+                if (activeCategory == SettingsCategory.NOTIFICATIONS_HAPTICS) {
                 // Notifications & Always-Online Card
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
@@ -1256,6 +1389,9 @@ fun SettingsScreen(
                     }
                 }
 
+                } // end NOTIFICATIONS_HAPTICS
+
+                if (activeCategory == SettingsCategory.SECURITY_SYNC) {
                 // E2EE Security Card
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
@@ -1290,7 +1426,7 @@ fun SettingsScreen(
                                 text = stringResource(
                                     R.string.e2ee_sessions_summary,
                                     state.e2eeStatus.megolmRoomKeyCount,
-                                    state.e2eeStatus.olmSessionCount
+                                    state.e2eeStatus.backedUpRoomKeyCount
                                 ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
@@ -1307,6 +1443,9 @@ fun SettingsScreen(
                     }
                 }
 
+                } // end SECURITY_SYNC (E2EE)
+
+                if (activeCategory == SettingsCategory.VOICE) {
                 // Voice Transcription (TinyASR) M3E Card
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
@@ -1502,6 +1641,9 @@ fun SettingsScreen(
                     }
                 }
 
+                } // end VOICE
+
+                if (activeCategory == SettingsCategory.SECURITY_SYNC) {
                 // Sync Status Card
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
@@ -1552,6 +1694,9 @@ fun SettingsScreen(
                     }
                 }
 
+                } // end SECURITY_SYNC (Sync)
+
+                if (activeCategory == null) {
                 // Sign Out
                 FilledTonalButton(
                     onClick = onSignOut,
@@ -1570,8 +1715,10 @@ fun SettingsScreen(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.settings_sign_out))
                 }
+                }
 
                 Spacer(Modifier.height(SecuexSpacing.lg))
+            }
             }
         }
     }

@@ -117,6 +117,7 @@ data class MainUiState(
     val isUploadingMedia: Boolean = false,
     val localAvatars: Map<String, String> = emptyMap(),
     val localRoomNames: Map<String, String> = emptyMap(),
+    val roomDrafts: Map<String, String> = emptyMap(),
     val downloadedFiles: Map<String, String> = emptyMap(),
     val e2eeStatus: E2eeStatusSnapshot = E2eeStatusSnapshot(),
     val snackbarMessage: String? = null
@@ -177,6 +178,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val uploadingMedia: Boolean,
         val localAvatars: Map<String, String>,
         val localRoomNames: Map<String, String>,
+        val roomDrafts: Map<String, String>,
         val downloadedFiles: Map<String, String>,
         val e2eeStatus: E2eeStatusSnapshot,
         val snackbar: String?
@@ -189,7 +191,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _selectedRoomId,
         _replyingTo
     ) { filter, folderId, query, roomId, reply ->
-        NavLocalState(filter, folderId, query, roomId, reply, null, false, false, emptyMap(), emptyMap(), emptyMap(), E2eeStatusSnapshot(), null)
+        NavLocalState(filter, folderId, query, roomId, reply, null, false, false, emptyMap(), emptyMap(), emptyMap(), emptyMap(), E2eeStatusSnapshot(), null)
     }.combine(_editingMessage) { acc, editing ->
         acc.copy(editingMessage = editing)
     }.combine(_isLoadingOlder) { acc, loadingOlder ->
@@ -200,6 +202,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         acc.copy(localAvatars = avatars)
     }.combine(repo.localRoomNames) { acc, names ->
         acc.copy(localRoomNames = names)
+    }.combine(repo.roomDrafts) { acc, drafts ->
+        acc.copy(roomDrafts = drafts)
     }.combine(repo.downloadedFiles) { acc, downloads ->
         acc.copy(downloadedFiles = downloads)
     }.combine(repo.e2eeStatus) { acc, e2ee ->
@@ -279,6 +283,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             isUploadingMedia = nav.uploadingMedia,
             localAvatars = nav.localAvatars,
             localRoomNames = nav.localRoomNames,
+            roomDrafts = nav.roomDrafts,
             downloadedFiles = nav.downloadedFiles,
             e2eeStatus = nav.e2eeStatus,
             snackbarMessage = nav.snackbar
@@ -527,6 +532,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onComposerTextChanged(text: String) {
         val roomId = _selectedRoomId.value ?: return
+        if (_editingMessage.value == null) {
+            repo.saveDraft(roomId, text)
+        }
         typingStopJob?.cancel()
         if (text.isNotBlank()) {
             typingStopJob = viewModelScope.launch {

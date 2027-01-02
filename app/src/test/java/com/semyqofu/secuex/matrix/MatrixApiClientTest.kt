@@ -200,4 +200,28 @@ class MatrixApiClientTest {
         assertTrue(info.supportsPassword)
         assertTrue(info.supportsSso)
     }
+
+    @Test
+    fun uploadKeysRawStripsNullTopLevelFields() = runTest {
+        val baseUrl = server.url("").toString().trimEnd('/')
+        val session = MatrixSession(
+            homeserverUrl = baseUrl,
+            userId = "@alex:matrix.org",
+            accessToken = "tok_keys",
+            deviceId = "DEV1"
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody("""{"one_time_key_counts":{"signed_curve25519":50}}""")
+        )
+        api.uploadKeysRaw(
+            session,
+            """{"device_keys":null,"one_time_keys":{"signed_curve25519:A":{"key":"k"}},"fallback_keys":null}"""
+        )
+        val req = server.takeRequest()
+        assertEquals("/_matrix/client/v3/keys/upload", req.path)
+        assertEquals(
+            """{"one_time_keys":{"signed_curve25519:A":{"key":"k"}}}""",
+            req.body.readUtf8()
+        )
+    }
 }

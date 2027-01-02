@@ -6,10 +6,10 @@ import android.webkit.MimeTypeMap
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.semyqofu.secuex.matrix.e2ee.AttachmentCrypto
 import com.semyqofu.secuex.matrix.e2ee.E2eeManager
 import com.semyqofu.secuex.matrix.e2ee.E2eeStatusSnapshot
 import com.semyqofu.secuex.matrix.e2ee.MissingRoomKey
-import com.semyqofu.secuex.matrix.e2ee.OlmCrypto
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +59,9 @@ class MatrixRepository(
 
     private val _localRoomNames = MutableStateFlow(storage.loadLocalRoomNamesMap())
     val localRoomNames: StateFlow<Map<String, String>> = _localRoomNames.asStateFlow()
+
+    private val _roomDrafts = MutableStateFlow(storage.loadRoomDraftsMap())
+    val roomDrafts: StateFlow<Map<String, String>> = _roomDrafts.asStateFlow()
 
     private val _downloadedFiles = MutableStateFlow(storage.loadDownloadedFilesMap())
     val downloadedFiles: StateFlow<Map<String, String>> = _downloadedFiles.asStateFlow()
@@ -225,9 +228,8 @@ class MatrixRepository(
                         timeoutMs = 25_000L,
                         setPresence = "online"
                     )
-                    // 1. Process to_device Olm room keys & key requests BEFORE timeline decryption
-                    val addedRoomKeys = e2ee.processToDeviceEvents(currentSess, syncJson)
-                    e2ee.replenishOneTimeKeysIfNeeded(currentSess, syncJson)
+                    // 1. Feed sync E2EE changes (to-device events, device lists, OTK counts) into OlmMachine
+                    val addedRoomKeys = e2ee.processSyncChanges(currentSess, syncJson)
                     // 2. Decrypt any m.room.encrypted timeline events & encrypted attachments
                     preprocessEncryptedTimelineEvents(currentSess, syncJson)
 
@@ -244,6 +246,9 @@ class MatrixRepository(
                         nextStateSnapshot = nextState
                         nextState
                     }
+                    // 3. Rotate Megolm outbound key if any member left/was banned in an encrypted room
+                    //    and track all members of encrypted rooms.
+                    handleMembershipCryptoUpdates(currentSess, prevState, nextStateSnapshot)
                     if (hadSinceToken) {
                         emitIncomingNotifications(
                             prevState = prevState,
@@ -251,7 +256,7 @@ class MatrixRepository(
                             myUserId = currentSess.userId
                         )
                     }
-                    if (addedRoomKeys.isNotEmpty()) {
+                    if (addedRoomKeys) {
                         retryDecryptPendingMessages(currentSess)
                     }
                     sinceToken = capturedNextBatch
@@ -266,6 +271,7 @@ class MatrixRepository(
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (e: MatrixApiException) {
+                    android.util.Log.w("SecuexMatrix", "Sync API error ${e.statusCode} (${e.errcode}): ${e.message}")
                     if (e.statusCode == 401 || e.errcode == "M_UNKNOWN_TOKEN") {
                         _syncStatus.value = SyncStatus.Error("Session expired. Please sign in again.")
                         break
@@ -274,6 +280,7 @@ class MatrixRepository(
                     delay(backoffMs)
                     backoffMs = (backoffMs * 2).coerceAtMost(20_000L)
                 } catch (e: Exception) {
+                    android.util.Log.w("SecuexMatrix", "Sync error ${e::class.java.name}: ${e.message}", e)
                     _syncStatus.value = SyncStatus.Error(e.message ?: "Network error")
                     delay(backoffMs)
                     backoffMs = (backoffMs * 2).coerceAtMost(20_000L)
@@ -307,6 +314,7 @@ class MatrixRepository(
 
         // Insert into StateFlow synchronously on caller thread so UI shows it immediately
         appendOrReplaceLocalMessage(roomId, optimistic)
+        clearDraft(roomId)
 
         if (currentSession.isDemo) {
             simulateDemoReplyIfApplicable(roomId, trimmed)
@@ -337,14 +345,14 @@ class MatrixRepository(
         val room = _storeState.value.rooms[roomId]
         return if (room?.summary?.isEncrypted == true) {
             val innerContent = buildTextMessageContent(body, replyTo)
-            val encrypted = e2ee.encryptRoomEvent(
+            val encryptedJson = e2ee.encryptRoomEventJson(
                 session = session,
                 roomId = roomId,
                 memberUserIds = room.members.keys.toList(),
                 innerType = "m.room.message",
                 innerContent = innerContent
             )
-            api.sendEncryptedRoomEvent(session, roomId, txnId, encrypted)
+            api.sendEncryptedRoomEventRaw(session, roomId, txnId, encryptedJson)
         } else {
             api.sendTextMessage(session, roomId, txnId, body, replyTo)
         }
@@ -352,7 +360,31 @@ class MatrixRepository(
 
     suspend fun republishE2eeKeys(): Result<Unit> {
         val currentSession = _session.value ?: return Result.failure(IllegalStateException("Not signed in"))
-        return e2ee.ensureInitializedAndUploadKeys(currentSession, forceUpload = true)
+        val trackedUsers = _storeState.value.rooms.values
+            .filter { it.summary.isEncrypted }
+            .flatMap { it.members.keys }
+            .distinct()
+        return e2ee.ensureInitializedAndUploadKeys(currentSession, refreshTrackedUsers = trackedUsers)
+    }
+
+    private suspend fun handleMembershipCryptoUpdates(
+        session: MatrixSession,
+        prevState: MatrixStoreState,
+        nextState: MatrixStoreState
+    ) {
+        val trackedUsers = mutableSetOf<String>()
+        for ((roomId, nextRoom) in nextState.rooms) {
+            if (!nextRoom.summary.isEncrypted) continue
+            trackedUsers.addAll(nextRoom.members.keys)
+            val prevRoom = prevState.rooms[roomId] ?: continue
+            val removedMembers = prevRoom.members.keys - nextRoom.members.keys
+            if (removedMembers.isNotEmpty()) {
+                e2ee.discardRoomKey(session, roomId)
+            }
+        }
+        if (trackedUsers.isNotEmpty()) {
+            e2ee.updateTrackedUsers(session, trackedUsers.toList())
+        }
     }
 
     suspend fun editMessage(roomId: String, target: TimelineMessage, newBody: String): Result<Unit> = runCatching {
@@ -373,14 +405,14 @@ class MatrixRepository(
                 "m.new_content" to mapOf("msgtype" to "m.text", "body" to clean),
                 "m.relates_to" to mapOf("rel_type" to "m.replace", "event_id" to target.eventId)
             )
-            val encrypted = e2ee.encryptRoomEvent(
+            val encryptedJson = e2ee.encryptRoomEventJson(
                 session = currentSession,
                 roomId = roomId,
                 memberUserIds = room.members.keys.toList(),
                 innerType = "m.room.message",
                 innerContent = innerContent
             )
-            api.sendEncryptedRoomEvent(currentSession, roomId, txnId, encrypted)
+            api.sendEncryptedRoomEventRaw(currentSession, roomId, txnId, encryptedJson)
         } else {
             api.editTextMessage(currentSession, roomId, txnId, target.eventId, clean)
         }
@@ -452,9 +484,8 @@ class MatrixRepository(
     private fun extractMissingKeyInfo(roomId: String, ev: JsonObject): MissingRoomKey? {
         val content = ev.getAsJsonObject("content") ?: return null
         if (content.get("algorithm")?.asString != "m.megolm.v1.aes-sha2") return null
-        val sessionId = content.get("session_id")?.asString ?: return null
-        val senderKey = content.get("sender_key")?.asString ?: return null
-        return MissingRoomKey(roomId = roomId, sessionId = sessionId, senderKey = senderKey)
+        content.get("session_id")?.asString ?: return null
+        return MissingRoomKey(roomId = roomId, eventJson = ev)
     }
 
     private suspend fun requestKeysForUndecryptedCache(session: MatrixSession) {
@@ -689,7 +720,7 @@ class MatrixRepository(
         try {
             val room = _storeState.value.rooms[roomId]
             val (mxcUrl, eventId) = if (room?.summary?.isEncrypted == true) {
-                val enc = OlmCrypto.encryptEncryptedAttachment(bytes)
+                val enc = AttachmentCrypto.encrypt(bytes)
                 val uploadedMxc = api.uploadMedia(
                     session = currentSession,
                     bytes = enc.ciphertext,
@@ -710,14 +741,14 @@ class MatrixRepository(
                     put("file", filePayload)
                     putAll(extraContent)
                 }
-                val encryptedEvent = e2ee.encryptRoomEvent(
+                val encryptedJson = e2ee.encryptRoomEventJson(
                     session = currentSession,
                     roomId = roomId,
                     memberUserIds = room.members.keys.toList(),
                     innerType = "m.room.message",
                     innerContent = innerContent
                 )
-                val eid = api.sendEncryptedRoomEvent(currentSession, roomId, txnId, encryptedEvent)
+                val eid = api.sendEncryptedRoomEventRaw(currentSession, roomId, txnId, encryptedJson)
                 uploadedMxc to eid
             } else {
                 val uploadedMxc = api.uploadMedia(currentSession, bytes, mimeType, filename)
@@ -815,11 +846,23 @@ class MatrixRepository(
         if (!encJsonStr.isNullOrBlank()) {
             val fileJson = JsonParser.parseString(encJsonStr).asJsonObject
             val encMxc = fileJson.get("url")?.asString ?: message.mediaMxcUrl ?: error("Missing media URL")
-            val keyK = fileJson.getAsJsonObject("key")?.get("k")?.asString ?: error("Missing attachment key")
+            val version = fileJson.get("v")?.asString
+            val keyObj = fileJson.getAsJsonObject("key") ?: error("Missing attachment key object")
+            val keyK = keyObj.get("k")?.asString ?: error("Missing attachment key")
+            val alg = keyObj.get("alg")?.asString
+            val kty = keyObj.get("kty")?.asString
             val iv = fileJson.get("iv")?.asString ?: error("Missing attachment IV")
             val sha = fileJson.getAsJsonObject("hashes")?.get("sha256")?.asString
             val encryptedBytes = api.downloadMxcBytes(currentSession, encMxc)
-            val decrypted = OlmCrypto.decryptEncryptedAttachment(encryptedBytes, keyK, iv, sha)
+            val decrypted = AttachmentCrypto.decrypt(
+                ciphertext = encryptedBytes,
+                base64UrlKey = keyK,
+                base64Iv = iv,
+                expectedSha256Base64 = sha,
+                version = version,
+                algorithm = alg,
+                keyType = kty
+            )
             return@runCatching exactName to decrypted
         }
 
@@ -1384,16 +1427,31 @@ class MatrixRepository(
         }
     }
 
+    fun saveDraft(roomId: String, text: String) {
+        if (roomId.isBlank()) return
+        val normalized = if (text.isBlank()) null else text
+        _roomDrafts.update { current ->
+            val existing = current[roomId]
+            if (existing == normalized) return@update current
+            val next = if (normalized == null) current - roomId else current + (roomId to normalized)
+            storage.saveRoomDraftsMap(next)
+            next
+        }
+    }
+
+    fun clearDraft(roomId: String) = saveDraft(roomId, "")
+
     suspend fun logout() {
         syncJob?.cancel()
         val currentSession = _session.value
         if (currentSession != null && !currentSession.isDemo) {
             runCatching { api.logout(currentSession) }
         }
-        e2ee.onLogout()
+        e2ee.onLogout(currentSession)
         storage.clearSession()
         _localAvatars.value = emptyMap()
         _localRoomNames.value = emptyMap()
+        _roomDrafts.value = emptyMap()
         _session.value = null
         _storeState.value = MatrixStoreState()
         _syncStatus.value = SyncStatus.Idle

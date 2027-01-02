@@ -14,7 +14,7 @@ graphicsShapes = "1.0.1"
 okhttp = "5.5.1"
 gson = "2.15.0"
 coil = "2.7.0"
-bouncycastle = "1.79"
+matrixCrypto = "26.12.17"
 junit = "4.13.2"
 
 [libraries]
@@ -45,7 +45,7 @@ gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
 coil-gif = { module = "io.coil-kt:coil-gif", version.ref = "coil" }
-bouncycastle-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+matrix-crypto-android = { module = "org.matrix.rustcomponents:crypto-android", version.ref = "matrixCrypto" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 

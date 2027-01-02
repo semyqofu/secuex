@@ -1,3 +1,26 @@
+## v0.4.0
+
+- **Real Matrix E2EE powered by `matrix-sdk-crypto` (`vodozemac`):**
+  - Replaced the custom Kotlin Olm/Megolm implementation and removed `bouncycastle-bcprov` in favor of **`org.matrix.rustcomponents:crypto-android:26.12.17`** (`OlmMachine`, 16 KB page-aligned `arm64-v8a` library).
+  - Full interoperability with **Element Classic** and other standard Matrix clients (verified both directions: Secuex ↔ Element Classic).
+  - Encrypted SQLite crypto store protected by a random 32-byte passphrase in `EncryptedSharedPreferences`.
+  - Proper signature checks, sender/room binding, automatic Megolm key rotation (7 days / 100 messages + on member leave/ban), and no automatic room-key forwarding to unverified devices.
+  - Fixed `/keys/upload` `null` top-level fields (`device_keys must not be null`), `receiveSyncChanges` `ToDevice` wrapper format, and `DecryptedEvent.clearEvent` envelope merging.
+- **Security hardening:**
+  - Removed silent fallback to plaintext `SharedPreferences` when Keystore/encrypted prefs fail.
+  - Disabled cleartext HTTP traffic (`usesCleartextTraffic="false"`, `network_security_config.xml`, HTTPS-only non-loopback check in `normalizeServerUrl`) and disabled cloud backups (`allowBackup="false"`, `data_extraction_rules.xml`).
+  - Made `hashes.sha256` verification mandatory for encrypted attachments (`v2`, `A256CTR`, `oct`, 32-byte key, 16-byte IV) in a lightweight JDK-only `AttachmentCrypto` helper.
+  - Removed response-body logging for `/register` and stripped `Log.v`/`d`/`i` in release builds.
+- **Messaging & UI improvements:**
+  - **Full reaction emoji picker:** added an expandable arrow button inside the quick reaction pill revealing 4 categorized emoji tabs (*Smileys*, *Gestures*, *Hearts & Fun*, *Objects*).
+  - **Categorized Settings:** reorganized Settings into 5 Material 3 Expressive sections (*Appearance & language*, *Chats & reactions*, *Notifications & haptics*, *Voice & transcription*, *Security & sync*) with smooth transitions and back navigation.
+  - **Persistent per-room drafts:** unsent drafts survive switching chats, returning to the room list, and restarting the app; shown as a `Draft: …` preview in the chat list and preserved when editing messages.
+  - **Dark Monet contrast fixes:** improved readability of voice-message transcripts and quoted reply blocks inside outgoing `primaryContainer` bubbles.
+
+**Release APK:** `17.0 MiB` (`arm64-v8a`, `17,833,877 bytes`).
+
+---
+
 ## v0.3.0
 
 - **Offline voice transcription (TinyASR v10):**

@@ -1,4 +1,26 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
+
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.reader(Charsets.UTF_8).use { load(it) }
+    }
+}
+
+fun signingProp(propName: String, envName: String): String? =
+    keystoreProperties.getProperty(propName)?.takeIf { it.isNotBlank() }
+        ?: providers.environmentVariable(envName).orNull?.takeIf { it.isNotBlank() }
+
+val releaseStoreFilePath = signingProp("storeFile", "SECUEX_STORE_FILE")
+val releaseStorePassword = signingProp("storePassword", "SECUEX_STORE_PASSWORD")
+val releaseKeyAlias = signingProp("keyAlias", "SECUEX_KEY_ALIAS")
+val releaseKeyPassword = signingProp("keyPassword", "SECUEX_KEY_PASSWORD")
+val hasReleaseSigning = releaseStoreFilePath != null &&
+    file(releaseStoreFilePath).exists() &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
 
 plugins {
     alias(libs.plugins.android.application)
@@ -17,8 +39,8 @@ android {
         applicationId = "com.semyqofu.secuex"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -57,11 +79,24 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFilePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -119,7 +154,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
     implementation(libs.gson)
-    implementation(libs.bouncycastle.bcprov)
+    implementation(libs.matrix.crypto.android)
 
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)

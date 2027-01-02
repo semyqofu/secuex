@@ -182,9 +182,9 @@
     <string name="msg_delete_failed">Failed to delete message</string>
 
     <!-- E2EE -->
-    <string name="e2ee_title">End-to-End Encryption (Olm / Megolm)</string>
+    <string name="e2ee_title">End-to-End Encryption (vodozemac / Olm / Megolm)</string>
     <string name="e2ee_fingerprint">Ed25519 fingerprint</string>
-    <string name="e2ee_sessions_summary">Megolm room keys: %1$d • Olm sessions: %2$d</string>
+    <string name="e2ee_sessions_summary">Megolm room keys: %1$d • Backed up: %2$d</string>
     <string name="e2ee_sync_keys">Upload / refresh device keys</string>
     <string name="e2ee_keys_uploaded">Device keys published to server</string>
     <string name="e2ee_room_active">E2EE active (Olm / Megolm keys enabled)</string>
@@ -352,4 +352,25 @@
     <string name="asr_empty_speech">No speech detected</string>
     <string name="asr_error_audio_download">Could not download voice message</string>
     <string name="asr_error_generic">Transcription failed</string>
+
+    <!-- Full reaction emoji picker -->
+    <string name="reaction_picker_expand">More reactions</string>
+    <string name="reaction_picker_collapse">Hide extra reactions</string>
+    <string name="reaction_cat_smileys">Smileys</string>
+    <string name="reaction_cat_gestures">Gestures</string>
+    <string name="reaction_cat_hearts">Hearts &amp; Fun</string>
+    <string name="reaction_cat_objects">Objects</string>
+
+    <!-- Settings categories -->
+    <string name="settings_cat_appearance">Appearance &amp; language</string>
+    <string name="settings_cat_appearance_sub">Theme, colors, app language</string>
+    <string name="settings_cat_chats">Chats &amp; reactions</string>
+    <string name="settings_cat_chats_sub">Quick reactions, double-tap, folders</string>
+    <string name="settings_cat_notifications">Notifications &amp; haptics</string>
+    <string name="settings_cat_notifications_sub">Alerts, background sync, vibration</string>
+    <string name="settings_cat_voice">Voice &amp; transcription</string>
+    <string name="settings_cat_voice_sub">Offline ASR models and formatting</string>
+    <string name="settings_cat_security">Security &amp; sync</string>
+    <string name="settings_cat_security_sub">E2EE keys, fingerprint, connection</string>
+    <string name="rooms_draft_prefix">Draft:</string>
 </resources>

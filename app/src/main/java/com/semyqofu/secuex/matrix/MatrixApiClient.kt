@@ -168,7 +168,7 @@ class MatrixApiClient(
                 .build()
             httpClient.newCall(req).execute().use { resp ->
                 val body = resp.body.string()
-                Log.d("SecuexMatrix", "POST /register probe -> ${resp.code}: $body")
+                Log.d("SecuexMatrix", "POST /register probe -> ${resp.code}")
                 if (resp.code == 401) {
                     val obj = JsonParser.parseString(body).asJsonObject
                     val parsedFlows = obj.getAsJsonArray("flows")?.mapNotNull { flowEl ->
@@ -212,7 +212,7 @@ class MatrixApiClient(
 
         val initialObj: JsonObject? = httpClient.newCall(probeReq).execute().use { resp ->
             val bodyStr = resp.body.string()
-            Log.d("SecuexMatrix", "POST /register initial -> ${resp.code}: $bodyStr")
+            Log.d("SecuexMatrix", "POST /register initial -> ${resp.code}")
             if (resp.isSuccessful) {
                 JsonParser.parseString(bodyStr).asJsonObject
             } else if (resp.code == 401) {
@@ -572,25 +572,36 @@ class MatrixApiClient(
         obj.get("event_id")?.asString ?: ""
     }
 
-    suspend fun uploadKeys(
+    suspend fun uploadKeysRaw(
         session: MatrixSession,
-        payload: JsonObject
-    ): JsonObject = withContext(Dispatchers.IO) {
-        executeJson(
+        bodyJson: String
+    ): String = withContext(Dispatchers.IO) {
+        val sanitizedBody = stripNullTopLevelFields(bodyJson)
+        executeRawJson(
             client = httpClient,
             request = authedRequest(session, "${session.homeserverUrl}/_matrix/client/v3/keys/upload")
-                .post(gson.toJson(payload).toRequestBody(jsonMediaType))
+                .post(sanitizedBody.toRequestBody(jsonMediaType))
                 .build()
         )
     }
 
-    suspend fun queryKeys(
+    internal fun stripNullTopLevelFields(bodyJson: String): String {
+        val obj = runCatching { JsonParser.parseString(bodyJson).asJsonObject }.getOrNull()
+            ?: return bodyJson
+        val nullKeys = obj.entrySet()
+            .filter { it.value.isJsonNull }
+            .map { it.key }
+        nullKeys.forEach { obj.remove(it) }
+        return obj.toString()
+    }
+
+    suspend fun queryKeysRaw(
         session: MatrixSession,
         userIds: List<String>
-    ): JsonObject = withContext(Dispatchers.IO) {
+    ): String = withContext(Dispatchers.IO) {
         val deviceKeysMap = userIds.distinct().associateWith { emptyList<String>() }
         val payload = mapOf("device_keys" to deviceKeysMap)
-        executeJson(
+        executeRawJson(
             client = httpClient,
             request = authedRequest(session, "${session.homeserverUrl}/_matrix/client/v3/keys/query")
                 .post(gson.toJson(payload).toRequestBody(jsonMediaType))
@@ -598,12 +609,12 @@ class MatrixApiClient(
         )
     }
 
-    suspend fun claimKeys(
+    suspend fun claimKeysRaw(
         session: MatrixSession,
         oneTimeKeys: Map<String, Map<String, String>>
-    ): JsonObject = withContext(Dispatchers.IO) {
+    ): String = withContext(Dispatchers.IO) {
         val payload = mapOf("one_time_keys" to oneTimeKeys)
-        executeJson(
+        executeRawJson(
             client = httpClient,
             request = authedRequest(session, "${session.homeserverUrl}/_matrix/client/v3/keys/claim")
                 .post(gson.toJson(payload).toRequestBody(jsonMediaType))
@@ -611,50 +622,89 @@ class MatrixApiClient(
         )
     }
 
-    suspend fun sendToDeviceEvent(
+    suspend fun sendToDeviceRaw(
         session: MatrixSession,
         eventType: String,
         txnId: String,
-        messages: Map<String, Map<String, Any>>
-    ): JsonObject = withContext(Dispatchers.IO) {
+        messagesJson: String
+    ): String = withContext(Dispatchers.IO) {
         val encodedType = encodeSegment(eventType)
         val encodedTxn = encodeSegment(txnId)
-        val payload = mapOf("messages" to messages)
-        executeJson(
+        val body = """{"messages":$messagesJson}"""
+        executeRawJson(
             client = httpClient,
             request = authedRequest(
                 session,
                 "${session.homeserverUrl}/_matrix/client/v3/sendToDevice/$encodedType/$encodedTxn"
             )
-                .put(gson.toJson(payload).toRequestBody(jsonMediaType))
+                .put(body.toRequestBody(jsonMediaType))
                 .build()
         )
     }
 
-    suspend fun sendToDeviceEncrypted(
+    suspend fun uploadSignaturesRaw(
         session: MatrixSession,
-        txnId: String,
-        messages: Map<String, Map<String, Any>>
-    ): JsonObject = sendToDeviceEvent(session, "m.room.encrypted", txnId, messages)
-
-    suspend fun sendEncryptedRoomEvent(
-        session: MatrixSession,
-        roomId: String,
-        txnId: String,
-        encryptedContent: Map<String, Any>
+        signedKeysJson: String
     ): String = withContext(Dispatchers.IO) {
-        val encodedRoom = encodeSegment(roomId)
-        val encodedTxn = encodeSegment(txnId)
-        val obj = executeJson(
+        executeRawJson(
             client = httpClient,
             request = authedRequest(
                 session,
-                "${session.homeserverUrl}/_matrix/client/v3/rooms/$encodedRoom/send/m.room.encrypted/$encodedTxn"
+                "${session.homeserverUrl}/_matrix/client/v3/keys/signatures/upload"
             )
-                .put(gson.toJson(encryptedContent).toRequestBody(jsonMediaType))
+                .post(signedKeysJson.toRequestBody(jsonMediaType))
                 .build()
         )
-        obj.get("event_id")?.asString ?: throw MatrixApiException(500, "M_UNKNOWN", "Missing event_id")
+    }
+
+    suspend fun backupRoomKeysRaw(
+        session: MatrixSession,
+        version: String,
+        roomsJson: String
+    ): String = withContext(Dispatchers.IO) {
+        val encodedVersion = encodeSegment(version)
+        val body = """{"rooms":$roomsJson}"""
+        executeRawJson(
+            client = httpClient,
+            request = authedRequest(
+                session,
+                "${session.homeserverUrl}/_matrix/client/v3/room_keys/keys?version=$encodedVersion"
+            )
+                .put(body.toRequestBody(jsonMediaType))
+                .build()
+        )
+    }
+
+    suspend fun sendRoomEventRaw(
+        session: MatrixSession,
+        roomId: String,
+        eventType: String,
+        txnId: String,
+        contentJson: String
+    ): String = withContext(Dispatchers.IO) {
+        val encodedRoom = encodeSegment(roomId)
+        val encodedType = encodeSegment(eventType)
+        val encodedTxn = encodeSegment(txnId)
+        executeRawJson(
+            client = httpClient,
+            request = authedRequest(
+                session,
+                "${session.homeserverUrl}/_matrix/client/v3/rooms/$encodedRoom/send/$encodedType/$encodedTxn"
+            )
+                .put(contentJson.toRequestBody(jsonMediaType))
+                .build()
+        )
+    }
+
+    suspend fun sendEncryptedRoomEventRaw(
+        session: MatrixSession,
+        roomId: String,
+        txnId: String,
+        encryptedContentJson: String
+    ): String {
+        val raw = sendRoomEventRaw(session, roomId, "m.room.encrypted", txnId, encryptedContentJson)
+        val obj = runCatching { JsonParser.parseString(raw).asJsonObject }.getOrNull()
+        return obj?.get("event_id")?.asString ?: throw MatrixApiException(500, "M_UNKNOWN", "Missing event_id")
     }
 
     suspend fun downloadMxcBytes(session: MatrixSession, mxcUrl: String): ByteArray = withContext(Dispatchers.IO) {
@@ -956,20 +1006,24 @@ class MatrixApiClient(
             .header("Accept", "application/json")
     }
 
-    private fun executeJson(client: OkHttpClient, request: Request): JsonObject {
+    private fun executeRawJson(client: OkHttpClient, request: Request): String {
         client.newCall(request).execute().use { response ->
             val bodyStr = response.body.string()
             if (!response.isSuccessful) {
-                Log.w("SecuexMatrix", "HTTP ${response.code} ${request.method} ${request.url}: $bodyStr")
+                Log.w("SecuexMatrix", "HTTP ${response.code} ${request.method} ${request.url.encodedPath}")
                 val errObj = runCatching { JsonParser.parseString(bodyStr).asJsonObject }.getOrNull()
                 val errCode = errObj?.get("errcode")?.asString
                 val errMsg = errObj?.get("error")?.asString ?: "HTTP ${response.code}"
                 throw MatrixApiException(response.code, errCode, errMsg)
             }
-            if (bodyStr.isBlank()) return JsonObject()
-            val parsed = JsonParser.parseString(bodyStr)
-            return if (parsed.isJsonObject) parsed.asJsonObject else JsonObject()
+            return if (bodyStr.isBlank()) "{}" else bodyStr
         }
+    }
+
+    private fun executeJson(client: OkHttpClient, request: Request): JsonObject {
+        val bodyStr = executeRawJson(client, request)
+        val parsed = JsonParser.parseString(bodyStr)
+        return if (parsed.isJsonObject) parsed.asJsonObject else JsonObject()
     }
 
     private fun normalizeServerUrl(input: String): String {
@@ -980,9 +1034,17 @@ class MatrixApiClient(
             "https://$trimmed"
         }
         val parsed = withScheme.toHttpUrlOrNull() ?: return withScheme
+        if (parsed.scheme == "http" && !isLoopbackHost(parsed.host)) {
+            throw IllegalArgumentException("Insecure HTTP homeserver URLs are not allowed. Use HTTPS.")
+        }
         val defaultPort = if (parsed.scheme == "https") 443 else 80
         val portSuffix = if (parsed.port != defaultPort) ":${parsed.port}" else ""
         return "${parsed.scheme}://${parsed.host}$portSuffix"
+    }
+
+    private fun isLoopbackHost(host: String): Boolean {
+        val normalized = host.lowercase()
+        return normalized == "localhost" || normalized == "127.0.0.1" || normalized == "::1" || normalized == "[::1]"
     }
 
     private fun encodeSegment(value: String): String =
