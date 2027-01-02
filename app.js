@@ -17,14 +17,14 @@
       'nav.download': 'Скачать',
       'nav.cta': 'APK',
       'hero.eyebrow': 'Material 3 Expressive · Android 8.0+ · {version}',
-      'hero.title': 'Чистый Matrix-клиент с характером M3 Expressive',
+      'hero.title': 'Matrix-клиент с vodozemac E2EE и характером M3E',
       'hero.subtitle':
-        '<strong>Secuex</strong> написан на чистом <strong>Kotlin</strong> без нативного Rust SDK: оптимистичная отправка сообщений, экспериментальный <strong>Olm / Megolm E2EE</strong>, постоянный фоновый онлайн, свои папки, мгновенная смена языка без моргания и настроенный <strong>LRA-виброотклик</strong>.',
+        '<strong>Secuex</strong> — современный Matrix-клиент для Android в стиле <strong>Material 3 Expressive</strong>: полноценное шифрование <strong>matrix-sdk-crypto (vodozemac)</strong> с совместимостью с Element Classic, офлайн-расшифровка голосовых на <strong>TinyASR</strong>, черновики чатов, полное меню реакций, категоризированные настройки и настроенный <strong>LRA-виброотклик</strong>.',
       'hero.download': 'Релизы на GitHub',
       'hero.tryLab': 'Интерактивное демо',
       'hero.github': 'GitHub',
-      'stats.engineLabel': 'Ядро',
-      'stats.e2eeLabel': 'Шифрование',
+      'stats.engineLabel': 'E2EE',
+      'stats.asrLabel': 'Офлайн-ASR',
       'stats.uiLabel': 'Дизайн',
       'demo.statusTyping': 'Печатает… · E2EE',
       'demo.statusOnline': '4 участн. · M3E',
@@ -38,35 +38,44 @@
       'demo.you': 'Вы',
       'accent.label': 'Палитра:',
       'features.kicker': 'Возможности',
-      'features.title': 'Всё нужное для Matrix — без тяжеловесного Rust SDK',
+      'features.title': 'Всё нужное для Matrix — безопасно, быстро и на устройстве',
       'features.lead':
-        'Secuex спроектирован с акцентом на мгновенный отклик, нативный Material 3 Expressive и живые детали, которых не хватает обычным клиентам.',
-      'features.e2eeTitle': 'Чистый Kotlin E2EE: Olm и Megolm',
+        'Secuex объединяет проверенную криптографию vodozemac, локальную расшифровку речи, живой Material 3 Expressive и внимание к ежедневным деталям.',
+      'features.e2eeTitle': 'Полноценное Matrix E2EE (vodozemac)',
       'features.e2eeText':
-        'Сквозное шифрование реализовано на Kotlin с помощью <strong>Bouncy Castle</strong> (<code>bcprov-jdk18on</code>) без нативных библиотек Rust SDK: сессии Olm/Megolm, зашифрованные вложения (AES-256-CTR), запросы и пересылка ключей между устройствами (<code>m.room_key_request</code> / <code>m.forwarded_room_key</code>), отпечаток Ed25519 и повторная публикация ключей в один тап.',
-      'features.e2eeWarn': 'Экспериментально · без аудита',
-      'features.chatTitle': 'Оптимистичная отправка и реакции',
+        'В v0.4.0 самописный Olm/Megolm и Bouncy Castle заменены на официальный <strong><code>org.matrix.rustcomponents:crypto-android:26.12.17</code></strong> (<code>OlmMachine</code>, <code>arm64-v8a</code>, выравнивание <code>16 KB</code>). Полная двусторонняя совместимость с <strong>Element Classic</strong>, зашифрованное SQLite-хранилище (32-байтный ключ в <code>EncryptedSharedPreferences</code>), проверка подписей, ротация Megolm (7 дней / 100 сообщений и при выходе/бане) и запрет автопересылки ключей неподтверждённым устройствам.',
+      'features.secTitle': 'Усиленная безопасность',
+      'features.secText':
+        'Только HTTPS (<code>usesCleartextTraffic="false"</code>, <code>network_security_config.xml</code>), без облачного бэкапа (<code>allowBackup="false"</code>), без отката на открытые <code>SharedPreferences</code>, обязательная проверка <code>hashes.sha256</code> для вложений в лёгком <code>AttachmentCrypto</code> (<code>A256CTR</code>) и вырезание <code>Log.v/d/i</code> в release.',
+      'features.voiceTitle': 'Голосовые сообщения',
+      'features.voiceText':
+        'Запись с живой формой волны (<code>.m4a</code> AAC, 48 kHz mono), воспроизведение с перемоткой по волне и переключением скорости <code>1× / 1.5× / 2×</code>. Работает и в зашифрованных E2EE-чатах.',
+      'features.asrTitle': 'Офлайн-расшифровка голосовых (TinyASR v10)',
+      'features.asrText':
+        'Распознавание речи полностью на устройстве без облаков (<code>libsecuex_asr.so</code>, <strong>2.0 МБ</strong>, <code>arm64-v8a</code>, <code>16 KB</code>, привязка к большим ядрам). Поддерживает <strong>E2EE-голосовые</strong>, кнопку <code>→A</code> в пузырьке с волнистым прогрессом, копирование / повтор / удаление и локальный кеш. В APK изначально <strong>0 МБ моделей</strong> — по требованию доступны <strong>38 INT4-паков</strong> (~29–38 МБ) + опциональные <code>tinylid</code> (автоопределение языка) и <code>tinypar</code> (абзацы).',
+      'features.asrChip': '0 МБ в APK',
+      'features.chatTitle': 'Реакции, черновики и свайпы',
       'features.chatText':
-        'Сообщения сразу появляются в ленте, пока отправляются в фоне. Свайп для ответа, редактирование, удаление (redaction), индикаторы набора и прочтения, догрузка истории и свои быстрые реакции (до 8 эмодзи).',
+        'Оптимистичная отправка, свайп для ответа, редактирование и удаление. В пилюле быстрых реакций (до 8 своих + двойной тап) — стрелка в <strong>полное меню из 4 категорий</strong> (<em>Смайлы</em>, <em>Жесты</em>, <em>Сердца</em>, <em>Предметы</em>). Постоянные <strong>черновики</strong> для каждого чата сохраняются между перезапусками.',
       'features.syncTitle': 'Всегда онлайн и уведомления',
       'features.syncText':
         'Фоновый <code>MatrixSyncService</code> (<code>remoteMessaging</code>, <code>START_STICKY</code>) с <code>NetworkCallback</code>, автозапуском после перезагрузки, <code>set_presence=online</code>, 3 каналами уведомлений, кнопкой «Прочитано» и расшифровкой превью E2EE.',
-      'features.customTitle': 'Папки, переименование и аватарки',
+      'features.customTitle': 'Папки, настройки и аватарки',
       'features.customText':
-        'Настраивайте вкладки (Все, Непрочитанные, Личные, Комнаты, Приглашения), создавайте свои папки с иконками, задавайте локальные и глобальные названия (с авто-фолбэком при <code>403</code>) и локальные аватарки.',
+        'Настройки разнесены на <strong>5 разделов M3E</strong> с плавной навигацией назад. Свои папки с иконками, отключение вкладок, локальные и глобальные названия (с авто-фолбэком при <code>403</code>) и локальные аватарки.',
       'features.mediaTitle': 'Медиа, GIF и файлы',
       'features.mediaText':
         'Встроенные превью фото и анимированных GIF через <code>Coil</code>, просмотрщик медиа M3E с масштабированием и сохранение файлов в <code>Downloads/Secuex</code> с сохранением исходного формата.',
       'features.hapticsTitle': 'Настроенный виброотклик (LRA Haptics)',
       'features.hapticsText':
-        'Построен на HD-примитивах <code>VibrationEffect.Composition</code> (<code>LOW_TICK</code>, <code>TICK</code>, <code>CLICK</code>, <code>THUD</code>, <code>QUICK_RISE</code>) через <code>USAGE_TOUCH</code>. На устройствах без примитивов (например, <strong>Sony Xperia 5 IV</strong> на Android 14 с <code>mSupportedBraking=[]</code>) автоматически переходит на аппаратные <code>TEXTURE_TICK</code> / <code>EFFECT_TICK</code>, чтобы импульсы оставались сухими и чёткими. В настройках есть 3 уровня силы, тест эффектов и ползунок шага прокрутки <code>48–240 dp</code>.',
+        'Построен на HD-примитивах <code>VibrationEffect.Composition</code> (<code>LOW_TICK</code>, <code>TICK</code>, <code>CLICK</code>, <code>THUD</code>, <code>QUICK_RISE</code>) через <code>USAGE_TOUCH</code>. На устройствах без примитивов (например, <strong>Sony Xperia 5 IV</strong> на Android 14 с <code>mSupportedBraking=[]</code>) автоматически переходит на аппаратные <code>TEXTURE_TICK</code> / <code>EFFECT_TICK</code>. В настройках есть 3 уровня силы, тест эффектов и ползунок шага прокрутки <code>48–240 dp</code>.',
       'features.hapticsChip3': '3 уровня силы',
       'features.i18nTitle': 'RU / EN без моргания',
       'features.i18nText':
         'Переключение <strong>Система / English / Русский</strong> обновляет <code>LocalContext</code>, <code>LocalConfiguration</code> и <code>LocalResources</code> прямо на лету — без пересоздания <code>MainActivity</code>.',
-      'features.adaptiveTitle': 'Адаптивный M3E и Material You',
+      'features.adaptiveTitle': 'Адаптивный M3E и тёмный Monet',
       'features.adaptiveText':
-        'Динамические цвета, 4 встроенные палитры, органические формы (<code>Cookie4Sided</code>, <code>Cookie9Sided</code>, <code>Clover4Leaf</code>), плавающие шапка и композер, а также двухпанельный режим list-detail для планшетов и складных экранов.',
+        'Динамические цвета с улучшенным контрастом расшифровок и цитат в тёмной Monet-палитре, 4 пресета, органические формы (<code>Cookie4Sided</code>, <code>Cookie9Sided</code>, <code>Clover4Leaf</code>) и двухпанельный режим list-detail для планшетов и складных экранов.',
       'features.authTitle': 'Discovery, SSO и Demo-режим',
       'features.authText':
         'Поиск сервера через <code>.well-known</code>, вход по паролю, регистрация (в том числе по токену), SSO-редирект (<code>secuex://auth</code>) и локальный Demo-режим без создания аккаунта.',
@@ -75,8 +84,23 @@
       'lab.lead':
         'Переключайте вкладки ниже, чтобы осмотреть макеты экранов, протестировать модель LRA-импульсов и изучить стек и структуру кода.',
       'lab.tabScreens': 'Экраны M3E',
+      'lab.tabChangelog': 'Что нового',
       'lab.tabHaptics': 'LRA Haptics',
       'lab.tabArch': 'Стек и код',
+      'cl.latestBadge': 'Актуальный релиз',
+      'cl.v040List':
+        '<li><strong>Настоящее Matrix E2EE на <code>matrix-sdk-crypto</code> (<code>vodozemac</code>):</strong> замена самописного Olm/Megolm и <code>bouncycastle-bcprov</code> на <code>crypto-android:26.12.17</code> (<code>OlmMachine</code>, <code>16 KB</code>) с проверенной совместимостью с <strong>Element Classic</strong>, зашифрованным SQLite-хранилищем и ротацией Megolm.</li>' +
+        '<li><strong>Усиление безопасности:</strong> без отката на открытые <code>SharedPreferences</code>, HTTPS-only, <code>allowBackup="false"</code>, обязательный <code>hashes.sha256</code> для вложений в <code>AttachmentCrypto</code>, вырезание <code>Log.v/d/i</code> в release.</li>' +
+        '<li><strong>Переписка и UI:</strong> полное меню эмодзи-реакций (4 категории), 5 разделов настроек M3E, постоянные черновики для каждого чата и улучшенный контраст в тёмной Monet-палитре.</li>',
+      'cl.v030List':
+        '<li><strong>Офлайн-расшифровка голосовых (TinyASR v10):</strong> <code>libsecuex_asr.so</code> (2.0 МБ, <code>16 KB</code>), работа с E2EE-голосовыми, декодирование <code>.m4a</code> / <code>.ogg</code> в 16 kHz mono PCM.</li>' +
+        '<li><strong>38 INT4 языковых паков по требованию</strong> (~29–38 МБ, изначально 0 МБ в APK), поиск, прогресс, отмена и удаление + опциональные <code>tinylid</code> (~3.7 МБ), <code>tinypar</code> (~0.7 МБ) и авто-<code>silero_vad.onnx</code> (~1.9 МБ).</li>' +
+        '<li><strong>Кнопка <code>→A</code> в пузырьке</strong> с карточкой расшифровки, локальным кешем и экраном настроек Voice transcription.</li>',
+      'cl.v020List':
+        '<li>Голосовые сообщения: запись с живой формой волны, воспроизведение с перемоткой и скоростью <code>1× / 1.5× / 2×</code>.</li>' +
+        '<li>Настраиваемая реакция по двойному тапу, доработанная шторка действий и LRA-виброотклик с интервалом толчков.</li>',
+      'cl.v010List':
+        '<li>Первый публичный релиз: Matrix-переписка, дизайн Material 3 Expressive, свои папки, мгновенная смена языка, фоновый онлайн и уведомления.</li>',
       'shots.lead':
         'Нажмите на любой экран, чтобы открыть его в полном размере. Скриншоты автоматически переключаются между светлой и тёмной темой сайта.',
       'shots.s0Title': 'Чаты, поиск и вкладки',
@@ -84,7 +108,7 @@
       'shots.s1Title': 'Переписка и E2EE',
       'shots.s1Desc': 'Плавающая шапка с шифрованием, догрузка ранних сообщений, группировка пузырей и композер с органической кнопкой вложений.',
       'shots.s2Title': 'Новый чат и переключатель E2EE',
-      'shots.s2Desc': 'Bottom sheet для личного чата, создания или входа в комнату с тумблером сквозного шифрования (Olm / Megolm).',
+      'shots.s2Desc': 'Bottom sheet для личного чата, создания или входа в комнату с тумблером сквозного шифрования (vodozemac).',
       'haptics.title': 'Симулятор профилей SecuexHaptics.kt',
       'haptics.desc':
         'Выберите силу и нажмите на тип события — график покажет точный паттерн HD-примитивов (и задержку замедляющихся тиков прокрутки). На поддерживаемых Android-браузерах также сработает <code>navigator.vibrate</code>.',
@@ -132,21 +156,21 @@
       'footer.license': 'Лицензия MIT',
     },
     en: {
-      pageTitle: 'Secuex — Pure-Kotlin Matrix Client in Material 3 Expressive',
+      pageTitle: 'Secuex — Matrix Client with vodozemac E2EE & Material 3 Expressive',
       'nav.about': 'Overview',
       'nav.features': 'Features',
       'nav.lab': 'Interactive',
       'nav.download': 'Download',
       'nav.cta': 'APK',
       'hero.eyebrow': 'Material 3 Expressive · Android 8.0+ · {version}',
-      'hero.title': 'Pure-Kotlin Matrix client built in M3 Expressive',
+      'hero.title': 'Matrix client with vodozemac E2EE & M3E craft',
       'hero.subtitle':
-        '<strong>Secuex</strong> runs in pure <strong>Kotlin</strong> with zero native Rust SDK: optimistic messaging, experimental <strong>Olm / Megolm E2EE</strong>, persistent background sync, custom folders, flicker-free instant localization, and tuned <strong>LRA haptics</strong>.',
+        '<strong>Secuex</strong> is a modern Android Matrix client designed in <strong>Material 3 Expressive</strong>: real <strong>matrix-sdk-crypto (vodozemac)</strong> encryption compatible with Element Classic, offline <strong>TinyASR</strong> voice transcription, persistent drafts, full emoji reactions, categorized settings, and tuned <strong>LRA haptics</strong>.',
       'hero.download': 'GitHub Releases',
       'hero.tryLab': 'Interactive demo',
       'hero.github': 'GitHub',
-      'stats.engineLabel': 'Engine',
-      'stats.e2eeLabel': 'Encryption',
+      'stats.engineLabel': 'E2EE',
+      'stats.asrLabel': 'Offline ASR',
       'stats.uiLabel': 'Design',
       'demo.statusTyping': 'Typing… · E2EE',
       'demo.statusOnline': '4 members · M3E',
@@ -160,35 +184,44 @@
       'demo.you': 'You',
       'accent.label': 'Accent:',
       'features.kicker': 'Features',
-      'features.title': 'Everything you need for Matrix — without a heavy Rust SDK',
+      'features.title': 'Everything you need for Matrix — secure, fast, and on-device',
       'features.lead':
-        'Secuex focuses on snappy response, native Material 3 Expressive craft, and thoughtful daily-driver touches.',
-      'features.e2eeTitle': 'Pure-Kotlin E2EE: Olm & Megolm',
+        'Secuex combines audited vodozemac cryptography, local speech transcription, lively Material 3 Expressive design, and thoughtful daily-driver polish.',
+      'features.e2eeTitle': 'Real Matrix E2EE (vodozemac)',
       'features.e2eeText':
-        'End-to-end encryption built in Kotlin with <strong>Bouncy Castle</strong> (<code>bcprov-jdk18on</code>) — no native Rust SDK: Olm/Megolm sessions, encrypted attachments (AES-256-CTR), multi-device key requests (<code>m.room_key_request</code> / <code>m.forwarded_room_key</code>), Ed25519 fingerprint, and one-tap key re-upload.',
-      'features.e2eeWarn': 'Experimental · unaudited',
-      'features.chatTitle': 'Optimistic sending & reactions',
+        'In v0.4.0, custom Olm/Megolm and Bouncy Castle were replaced by official <strong><code>org.matrix.rustcomponents:crypto-android:26.12.17</code></strong> (<code>OlmMachine</code>, <code>arm64-v8a</code>, <code>16 KB</code> aligned). Verified two-way interoperability with <strong>Element Classic</strong>, encrypted SQLite store (32-byte key in <code>EncryptedSharedPreferences</code>), signature checks, Megolm rotation (7 days / 100 msgs &amp; on leave/ban), and no auto-forwarding keys to unverified devices.',
+      'features.secTitle': 'Security hardening',
+      'features.secText':
+        'HTTPS-only (<code>usesCleartextTraffic="false"</code>, <code>network_security_config.xml</code>), cloud backups disabled (<code>allowBackup="false"</code>), no silent plaintext <code>SharedPreferences</code> fallback, mandatory <code>hashes.sha256</code> check for encrypted attachments in <code>AttachmentCrypto</code> (<code>A256CTR</code>), and <code>Log.v/d/i</code> stripped in release.',
+      'features.voiceTitle': 'Voice messages',
+      'features.voiceText':
+        'Record with live waveform (<code>.m4a</code> AAC, 48 kHz mono), play back with waveform scrubbing and <code>1× / 1.5× / 2×</code> speed control. Works seamlessly in E2EE chats.',
+      'features.asrTitle': 'Offline voice transcription (TinyASR v10)',
+      'features.asrText':
+        'On-device speech recognition with zero cloud dependency (<code>libsecuex_asr.so</code>, <strong>2.0 MB</strong>, <code>arm64-v8a</code>, <code>16 KB</code> aligned, big-core pinning). Supports <strong>E2EE voice notes</strong>, <code>→A</code> button inside bubbles with wavy progress, copy / re-transcribe / delete, and local cache. <strong>0 MB models bundled</strong> — download only what you need from <strong>38 INT4 packs</strong> (~29–38 MB) plus optional <code>tinylid</code> and <code>tinypar</code>.',
+      'features.asrChip': '0 MB bundled',
+      'features.chatTitle': 'Reactions, drafts & swipes',
       'features.chatText':
-        'Messages appear instantly while sending in the background. Swipe-to-reply, edit, redact/delete, read receipts, typing indicators, history pagination, and custom quick reactions (up to 8 emojis).',
+        'Optimistic sending, swipe-to-reply, edit, and redact. The quick reaction pill (up to 8 custom + double-tap) expands into a <strong>4-category emoji picker</strong> (<em>Smileys</em>, <em>Gestures</em>, <em>Hearts</em>, <em>Objects</em>). <strong>Persistent per-room drafts</strong> survive switching chats and app restarts.',
       'features.syncTitle': 'Always-online sync & notifications',
       'features.syncText':
         'Persistent <code>MatrixSyncService</code> (<code>remoteMessaging</code>, <code>START_STICKY</code>) with <code>NetworkCallback</code>, boot restart, <code>set_presence=online</code>, 3 notification channels, Mark read action, and decrypted E2EE previews.',
-      'features.customTitle': 'Folders, renaming & local avatars',
+      'features.customTitle': 'Folders, settings & local avatars',
       'features.customText':
-        'Toggle built-in tabs (All, Unread, People, Rooms, Invites), create custom folders with icons, rename rooms globally or locally (with auto-fallback on <code>403</code>), and override avatars locally.',
+        'Settings reorganized into <strong>5 M3E sections</strong> with smooth back navigation. Custom folders with icons, toggleable tabs, global or local room renaming (auto-fallback on <code>403</code>), and local avatar overrides.',
       'features.mediaTitle': 'Media, GIFs & Downloads',
       'features.mediaText':
         'Inline photo & animated GIF previews via <code>Coil</code>, zoomable M3E media viewer, and file downloads saved to <code>Downloads/Secuex</code> with original format preserved.',
       'features.hapticsTitle': 'Tuned LRA Haptics Engine',
       'features.hapticsText':
-        'Built on <code>VibrationEffect.Composition</code> HD primitives (<code>LOW_TICK</code>, <code>TICK</code>, <code>CLICK</code>, <code>THUD</code>, <code>QUICK_RISE</code>) via <code>USAGE_TOUCH</code>. On devices without primitives (such as <strong>Sony Xperia 5 IV</strong> on Android 14 with <code>mSupportedBraking=[]</code>), automatically switches to hardware-baked <code>TEXTURE_TICK</code> / <code>EFFECT_TICK</code> so pulses stay crisp. Includes 3 strength presets, effect previews, and a <code>48–240 dp</code> scroll tick slider.',
+        'Built on <code>VibrationEffect.Composition</code> HD primitives (<code>LOW_TICK</code>, <code>TICK</code>, <code>CLICK</code>, <code>THUD</code>, <code>QUICK_RISE</code>) via <code>USAGE_TOUCH</code>. On devices without primitives (such as <strong>Sony Xperia 5 IV</strong> on Android 14 with <code>mSupportedBraking=[]</code>), automatically switches to hardware-baked <code>TEXTURE_TICK</code> / <code>EFFECT_TICK</code>. Includes 3 strength presets, effect previews, and a <code>48–240 dp</code> scroll tick slider.',
       'features.hapticsChip3': '3 strength presets',
       'features.i18nTitle': 'Flicker-free RU / EN switching',
       'features.i18nText':
         'Switching <strong>System / English / Русский</strong> updates <code>LocalContext</code>, <code>LocalConfiguration</code>, and <code>LocalResources</code> in place without recreating <code>MainActivity</code>.',
-      'features.adaptiveTitle': 'Adaptive M3E & Material You',
+      'features.adaptiveTitle': 'Adaptive M3E & Dark Monet',
       'features.adaptiveText':
-        'Dynamic Color, 4 built-in accent presets, expressive shapes (<code>Cookie4Sided</code>, <code>Cookie9Sided</code>, <code>Clover4Leaf</code>), floating header & composer, and two-pane list-detail layout on tablets & foldables.',
+        'Dynamic Color with improved transcript & reply quote contrast in dark Monet palettes, 4 accent presets, expressive shapes (<code>Cookie4Sided</code>, <code>Cookie9Sided</code>, <code>Clover4Leaf</code>), and two-pane list-detail layout on tablets & foldables.',
       'features.authTitle': 'Discovery, SSO & Demo mode',
       'features.authText':
         '<code>.well-known</code> homeserver lookup, password login, registration (including token-based), SSO redirect (<code>secuex://auth</code>), and a local Demo workspace with no account required.',
@@ -197,8 +230,23 @@
       'lab.lead':
         'Switch tabs below to explore screen mockups, preview the LRA impulse timing model, and inspect the exact stack and module layout.',
       'lab.tabScreens': 'M3E Screens',
+      'lab.tabChangelog': 'What\'s New',
       'lab.tabHaptics': 'LRA Haptics',
       'lab.tabArch': 'Stack & Code',
+      'cl.latestBadge': 'Latest release',
+      'cl.v040List':
+        '<li><strong>Real Matrix E2EE via <code>matrix-sdk-crypto</code> (<code>vodozemac</code>):</strong> replaced custom Olm/Megolm and <code>bouncycastle-bcprov</code> with <code>crypto-android:26.12.17</code> (<code>OlmMachine</code>, <code>16 KB</code>) verified against <strong>Element Classic</strong>, with encrypted SQLite store and Megolm rotation.</li>' +
+        '<li><strong>Security hardening:</strong> no plaintext <code>SharedPreferences</code> fallback, HTTPS-only, <code>allowBackup="false"</code>, mandatory <code>hashes.sha256</code> checks in <code>AttachmentCrypto</code>, and <code>Log.v/d/i</code> stripped in release builds.</li>' +
+        '<li><strong>Messaging &amp; UI:</strong> full 4-category emoji reaction picker, 5 categorized M3E settings sections, persistent per-room drafts, and dark Monet contrast fixes.</li>',
+      'cl.v030List':
+        '<li><strong>Offline voice transcription (TinyASR v10):</strong> <code>libsecuex_asr.so</code> (2.0 MB, <code>16 KB</code>), supports E2EE voice notes, decodes <code>.m4a</code> / <code>.ogg</code> to 16 kHz mono PCM.</li>' +
+        '<li><strong>38 on-demand INT4 language packs</strong> (~29–38 MB, 0 MB initially bundled), search, wavy progress, cancel &amp; delete + optional <code>tinylid</code> (~3.7 MB), <code>tinypar</code> (~0.7 MB), and auto <code>silero_vad.onnx</code> (~1.9 MB).</li>' +
+        '<li><strong>In-bubble <code>→A</code> button</strong> with expandable transcript card, local cache, and Voice transcription settings.</li>',
+      'cl.v020List':
+        '<li>Voice messages: recording with live waveform, playback with scrubbing and <code>1× / 1.5× / 2×</code> speed control.</li>' +
+        '<li>Customizable double-tap reaction, refined message action sheet, and tuned LRA scroll ticks.</li>',
+      'cl.v010List':
+        '<li>Initial public release: Matrix messaging, Material 3 Expressive design, custom folders, instant language switching, and background sync with notifications.</li>',
       'shots.lead':
         'Tap any screen to inspect it full-size. Screenshots automatically switch between light and dark themes.',
       'shots.s0Title': 'Chats, Search & Tabs',
@@ -206,7 +254,7 @@
       'shots.s1Title': 'Encrypted Timeline & E2EE',
       'shots.s1Desc': 'Floating encrypted header, history pagination, grouped bubbles, and composer with organic attachment button.',
       'shots.s2Title': 'New Chat & E2EE Toggle',
-      'shots.s2Desc': 'Bottom sheet for direct chats, creating or joining rooms, with a toggle for Olm / Megolm encryption.',
+      'shots.s2Desc': 'Bottom sheet for direct chats, creating or joining rooms, with a toggle for vodozemac encryption.',
       'haptics.title': 'SecuexHaptics.kt Profile Simulator',
       'haptics.desc':
         'Pick a strength preset and trigger any cue — the scope plots exact HD primitive timing (and decelerating scroll ticks). On supported Android browsers it also invokes <code>navigator.vibrate</code>.',
@@ -258,6 +306,10 @@
   const RICH_KEYS = new Set([
     'hero.subtitle',
     'features.e2eeText',
+    'features.secText',
+    'features.voiceText',
+    'features.asrText',
+    'features.chatText',
     'features.syncText',
     'features.customText',
     'features.mediaText',
@@ -265,6 +317,10 @@
     'features.i18nText',
     'features.adaptiveText',
     'features.authText',
+    'cl.v040List',
+    'cl.v030List',
+    'cl.v020List',
+    'cl.v010List',
     'haptics.desc',
     'dl.step2Text',
     'dl.step3Text',
@@ -409,7 +465,7 @@
             id: 'h1',
             in: true,
             sender: 'Sara',
-            text: 'Добро пожаловать в Matrix HQ! Активен чистый Kotlin /v3/sync.',
+            text: 'Добро пожаловать в Matrix HQ! Работает vodozemac E2EE и офлайн-ASR TinyASR.',
             reactions: [{ emoji: '🎉', count: 2, mine: false }],
           },
           {
@@ -426,7 +482,7 @@
             id: 'h1',
             in: true,
             sender: 'Sara',
-            text: 'Welcome to Matrix HQ! Pure-Kotlin Client-Server v3 sync is active.',
+            text: 'Welcome to Matrix HQ! vodozemac E2EE and offline TinyASR are live.',
             reactions: [{ emoji: '🎉', count: 2, mine: false }],
           },
           {
@@ -452,7 +508,7 @@
   }
 
   const darkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-  const DEFAULT_VERSION = 'v0.2.0';
+  const DEFAULT_VERSION = 'v0.4.0';
   const LATEST_RELEASE_API = 'https://api.github.com/repos/semyqofu/secuex/releases/latest';
   const VERSION_CACHE_KEY = 'secuex-latest-release';
   const VERSION_CACHE_TTL_MS = 10 * 60 * 1000;

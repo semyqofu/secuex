@@ -1612,6 +1612,71 @@ code {
   flex: none;
 }
 
+/* Changelog (whatsnew.md / whatsnew.ru.md) */
+.changelog-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.changelog-card {
+  min-width: 0;
+  padding: 22px;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background-color: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.changelog-card--latest {
+  grid-column: span 2;
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  border-color: transparent;
+}
+
+.changelog-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.changelog-version {
+  font-family: var(--md-ref-typeface-mono);
+  font-size: 1.05rem;
+  font-weight: 800;
+  padding: 3px 12px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.changelog-size {
+  font-size: 0.78rem;
+  font-weight: 600;
+  opacity: 0.8;
+  margin-left: auto;
+}
+
+.changelog-items {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.91rem;
+  line-height: 1.48;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.changelog-card--latest .changelog-items {
+  color: var(--md-sys-color-on-primary-container);
+  opacity: 0.94;
+}
+
 /* LRA Haptics Lab */
 .haptics-lab {
   display: grid;
@@ -1978,8 +2043,13 @@ code {
 
   .haptics-lab,
   .arch-grid,
-  .download-banner {
+  .download-banner,
+  .changelog-list {
     grid-template-columns: 1fr;
+  }
+
+  .changelog-card--latest {
+    grid-column: span 1;
   }
 
   .download-banner {
@@ -2132,9 +2202,14 @@ code {
 
   .m3-card,
   .arch-card,
-  .haptics-lab {
+  .haptics-lab,
+  .changelog-card {
     padding: 18px;
     border-radius: var(--md-sys-shape-corner-large-increased);
+  }
+
+  .changelog-size {
+    margin-left: 0;
   }
 
   .m3-card--highlight,

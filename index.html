@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Secuex — Matrix-клиент в дизайне Material 3 Expressive</title>
-  <meta name="description" content="Secuex — Matrix-клиент для Android на чистом Kotlin в дизайне Material 3 Expressive (M3E): оптимистичная отправка, E2EE (Olm/Megolm без Rust SDK), фоновый онлайн и уведомления, свои папки, мгновенная смена языка и настроенный LRA-виброотклик.">
+  <meta name="description" content="Secuex — Matrix-клиент для Android в дизайне Material 3 Expressive (M3E): полноценный E2EE на matrix-sdk-crypto (vodozemac), офлайн-расшифровка голосовых (TinyASR), черновики, полные реакции, категоризированные настройки, фоновый онлайн и настроенный LRA-виброотклик.">
   <meta name="theme-color" content="#006B54" id="metaThemeColor">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <script>
@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
   <!-- Decorative MD3 Expressive backdrop shapes -->
@@ -92,15 +92,15 @@
           <svg class="eyebrow-chip__shape" viewBox="0 0 200 200" aria-hidden="true">
             <path fill="currentColor" d="M198.7,100.0L198.2,106.4L195.9,112.6L190.9,118.1L182.8,122.2L173.5,124.9L165.7,127.2L162.1,130.6L162.9,136.3L166.4,144.4L169.8,153.6L170.8,162.1L168.9,168.9L165.0,174.1L160.1,178.3L154.5,181.6L147.9,183.0L140.2,181.6L131.9,177.1L124.3,171.4L118.1,167.7L113.6,168.3L109.7,173.8L105.4,182.1L100.0,190.0L93.8,195.1L87.2,197.1L80.8,196.7L74.5,195.2L68.6,192.5L63.7,187.6L60.6,179.8L59.5,170.2L59.2,161.1L57.8,155.0L53.5,153.0L45.9,154.1L36.4,155.8L27.1,155.9L19.9,153.5L14.9,149.1L11.5,143.6L9.0,137.7L8.1,131.2L9.8,124.2L14.8,117.0L21.9,110.3L28.3,104.7L30.9,100.0L28.3,95.3L21.9,89.7L14.8,83.0L9.8,75.8L8.1,68.8L9.0,62.3L11.5,56.4L14.9,50.9L19.9,46.5L27.1,44.1L36.4,44.2L45.9,45.9L53.5,47.0L57.8,45.0L59.2,38.9L59.5,29.8L60.6,20.2L63.7,12.4L68.6,7.5L74.5,4.8L80.8,3.3L87.2,2.9L93.8,4.9L100.0,10.0L105.4,17.9L109.7,26.2L113.6,31.7L118.1,32.3L124.3,28.6L131.9,22.9L140.2,18.4L147.9,17.0L154.5,18.4L160.1,21.7L165.0,25.9L168.9,31.1L170.8,37.9L169.8,46.4L166.4,55.6L162.9,63.7L162.1,69.4L165.7,72.8L173.5,75.1L182.8,77.8L190.9,81.9L195.9,87.4L198.2,93.6Z" />
           </svg>
-          <span data-i18n="hero.eyebrow">Material 3 Expressive · Android 8.0+ · v0.2.0</span>
+          <span data-i18n="hero.eyebrow">Material 3 Expressive · Android 8.0+ · v0.4.0</span>
         </div>
 
         <h1 id="hero-title" class="hero__title" data-i18n="hero.title">
-          Чистый Matrix-клиент с характером M3 Expressive
+          Matrix-клиент с vodozemac E2EE и характером M3E
         </h1>
 
         <p class="hero__subtitle" data-i18n="hero.subtitle">
-          <strong>Secuex</strong> написан на чистом <strong>Kotlin</strong> без нативного Rust SDK: оптимистичная отправка сообщений, экспериментальный <strong>Olm / Megolm E2EE</strong>, постоянный фоновый онлайн, свои папки, мгновенная смена языка без моргания и настроенный <strong>LRA-виброотклик</strong>.
+          <strong>Secuex</strong> — современный Matrix-клиент для Android в стиле <strong>Material 3 Expressive</strong>: полноценное шифрование <strong>matrix-sdk-crypto (vodozemac)</strong> с совместимостью с Element Classic, офлайн-расшифровка голосовых на <strong>TinyASR</strong>, черновики чатов, полное меню реакций, категоризированные настройки и настроенный <strong>LRA-виброотклик</strong>.
         </p>
 
         <div class="hero__actions">
@@ -131,12 +131,12 @@
 
         <dl class="hero__stats" aria-label="Ключевые показатели Secuex">
           <div class="stat-pill">
-            <dt data-i18n="stats.engineLabel">Ядро</dt>
-            <dd>Pure Kotlin</dd>
+            <dt data-i18n="stats.engineLabel">E2EE</dt>
+            <dd>vodozemac</dd>
           </div>
           <div class="stat-pill">
-            <dt data-i18n="stats.e2eeLabel">Шифрование</dt>
-            <dd>Olm / Megolm</dd>
+            <dt data-i18n="stats.asrLabel">Офлайн-ASR</dt>
+            <dd>TinyASR v10</dd>
           </div>
           <div class="stat-pill">
             <dt data-i18n="stats.uiLabel">Дизайн</dt>
@@ -244,10 +244,10 @@
       <div class="section__head">
         <span class="section__kicker" data-i18n="features.kicker">Возможности</span>
         <h2 id="features-title" class="section__title" data-i18n="features.title">
-          Всё нужное для Matrix — без тяжеловесного Rust SDK
+          Всё нужное для Matrix — безопасно, быстро и на устройстве
         </h2>
         <p class="section__lead" data-i18n="features.lead">
-          Secuex спроектирован с акцентом на мгновенный отклик, нативный Material 3 Expressive и живые детали, которых не хватает обычным клиентам.
+          Secuex объединяет проверенную криптографию vodozemac, локальную расшифровку речи, живой Material 3 Expressive и внимание к ежедневным деталям.
         </p>
       </div>
 
@@ -259,15 +259,60 @@
               <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
             </svg>
           </div>
-          <h3 class="m3-card__title" data-i18n="features.e2eeTitle">Чистый Kotlin E2EE: Olm и Megolm</h3>
+          <h3 class="m3-card__title" data-i18n="features.e2eeTitle">Полноценное Matrix E2EE (vodozemac)</h3>
           <p class="m3-card__text" data-i18n="features.e2eeText">
-            Сквозное шифрование реализовано на Kotlin с помощью <strong>Bouncy Castle</strong> (<code>bcprov-jdk18on</code>) без нативных библиотек Rust SDK: сессии Olm/Megolm, зашифрованные вложения (AES-256-CTR), запросы и пересылка ключей между устройствами (<code>m.room_key_request</code> / <code>m.forwarded_room_key</code>), отпечаток Ed25519 и повторная публикация ключей в один тап.
+            В v0.4.0 самописный Olm/Megolm и Bouncy Castle заменены на официальный <strong><code>org.matrix.rustcomponents:crypto-android:26.12.17</code></strong> (<code>OlmMachine</code>, <code>arm64-v8a</code>, выравнивание <code>16 KB</code>). Полная двусторонняя совместимость с <strong>Element Classic</strong>, зашифрованное SQLite-хранилище (32-байтный ключ в <code>EncryptedSharedPreferences</code>), проверка подписей, ротация Megolm (7 дней / 100 сообщений и при выходе/бане) и запрет автопересылки ключей неподтверждённым устройствам.
           </p>
           <div class="chip-row">
-            <span class="m3-chip">Olm / Megolm</span>
-            <span class="m3-chip">AES-256-CTR</span>
-            <span class="m3-chip">Ed25519</span>
-            <span class="m3-chip m3-chip--warn" data-i18n="features.e2eeWarn">Экспериментально · без аудита</span>
+            <span class="m3-chip">vodozemac</span>
+            <span class="m3-chip">OlmMachine</span>
+            <span class="m3-chip">Element Classic</span>
+            <span class="m3-chip">SQLite + AES</span>
+          </div>
+        </article>
+
+        <article class="m3-card">
+          <div class="m3-card__badge">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+          </div>
+          <h3 class="m3-card__title" data-i18n="features.secTitle">Усиленная безопасность</h3>
+          <p class="m3-card__text" data-i18n="features.secText">
+            Только HTTPS (<code>usesCleartextTraffic="false"</code>, <code>network_security_config.xml</code>), без облачного бэкапа (<code>allowBackup="false"</code>), без отката на открытые <code>SharedPreferences</code>, обязательная проверка <code>hashes.sha256</code> для вложений в лёгком <code>AttachmentCrypto</code> (<code>A256CTR</code>) и вырезание <code>Log.v/d/i</code> в release.
+          </p>
+        </article>
+
+        <article class="m3-card">
+          <div class="m3-card__badge">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" y1="19" x2="12" y2="23"></line>
+            </svg>
+          </div>
+          <h3 class="m3-card__title" data-i18n="features.voiceTitle">Голосовые сообщения</h3>
+          <p class="m3-card__text" data-i18n="features.voiceText">
+            Запись с живой формой волны (<code>.m4a</code> AAC, 48 kHz mono), воспроизведение с перемоткой по волне и переключением скорости <code>1× / 1.5× / 2×</code>. Работает и в зашифрованных E2EE-чатах.
+          </p>
+        </article>
+
+        <article class="m3-card m3-card--wide">
+          <div class="m3-card__badge">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6h16M4 12h10M4 18h7"></path>
+              <path d="M16 14l4 4m0-4l-4 4"></path>
+            </svg>
+          </div>
+          <h3 class="m3-card__title" data-i18n="features.asrTitle">Офлайн-расшифровка голосовых (TinyASR v10)</h3>
+          <p class="m3-card__text" data-i18n="features.asrText">
+            Распознавание речи полностью на устройстве без облаков (<code>libsecuex_asr.so</code>, <strong>2.0 МБ</strong>, <code>arm64-v8a</code>, <code>16 KB</code>, привязка к большим ядрам). Поддерживает <strong>E2EE-голосовые</strong>, кнопку <code>→A</code> в пузырьке с волнистым прогрессом, копирование / повтор / удаление и локальный кеш. В APK изначально <strong>0 МБ моделей</strong> — по требованию доступны <strong>38 INT4-паков</strong> (~29–38 МБ) + опциональные <code>tinylid</code> (автоопределение языка) и <code>tinypar</code> (абзацы).
+          </p>
+          <div class="chip-row">
+            <span class="m3-chip">38 INT4-паков</span>
+            <span class="m3-chip">tinylid · tinypar</span>
+            <span class="m3-chip">silero_vad.onnx</span>
+            <span class="m3-chip" data-i18n="features.asrChip">0 МБ в APK</span>
           </div>
         </article>
 
@@ -277,9 +322,9 @@
               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
             </svg>
           </div>
-          <h3 class="m3-card__title" data-i18n="features.chatTitle">Оптимистичная отправка и реакции</h3>
+          <h3 class="m3-card__title" data-i18n="features.chatTitle">Реакции, черновики и свайпы</h3>
           <p class="m3-card__text" data-i18n="features.chatText">
-            Сообщения сразу появляются в ленте, пока отправляются в фоне. Свайп для ответа, редактирование, удаление (redaction), индикаторы набора и прочтения, догрузка истории и свои быстрые реакции (до 8 эмодзи).
+            Оптимистичная отправка, свайп для ответа, редактирование и удаление. В пилюле быстрых реакций (до 8 своих + двойной тап) — стрелка в <strong>полное меню из 4 категорий</strong> (<em>Смайлы</em>, <em>Жесты</em>, <em>Сердца</em>, <em>Предметы</em>). Постоянные <strong>черновики</strong> для каждого чата сохраняются между перезапусками.
           </p>
         </article>
 
@@ -302,9 +347,9 @@
               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
             </svg>
           </div>
-          <h3 class="m3-card__title" data-i18n="features.customTitle">Папки, переименование и аватарки</h3>
+          <h3 class="m3-card__title" data-i18n="features.customTitle">Папки, настройки и аватарки</h3>
           <p class="m3-card__text" data-i18n="features.customText">
-            Настраивайте вкладки (Все, Непрочитанные, Личные, Комнаты, Приглашения), создавайте свои папки с иконками, задавайте локальные и глобальные названия (с авто-фолбэком при <code>403</code>) и локальные аватарки.
+            Настройки разнесены на <strong>5 разделов M3E</strong> с плавной навигацией назад. Свои папки с иконками, отключение вкладок, локальные и глобальные названия (с авто-фолбэком при <code>403</code>) и локальные аватарки.
           </p>
         </article>
 
@@ -330,7 +375,7 @@
           </div>
           <h3 class="m3-card__title" data-i18n="features.hapticsTitle">Настроенный виброотклик (LRA Haptics)</h3>
           <p class="m3-card__text" data-i18n="features.hapticsText">
-            Построен на HD-примитивах <code>VibrationEffect.Composition</code> (<code>LOW_TICK</code>, <code>TICK</code>, <code>CLICK</code>, <code>THUD</code>, <code>QUICK_RISE</code>) через <code>USAGE_TOUCH</code>. На устройствах без примитивов (например, <strong>Sony Xperia 5 IV</strong> на Android 14 с <code>mSupportedBraking=[]</code>) автоматически переходит на аппаратные <code>TEXTURE_TICK</code> / <code>EFFECT_TICK</code>, чтобы импульсы оставались сухими и чёткими. В настройках есть 3 уровня силы, тест эффектов и ползунок шага прокрутки <code>48–240 dp</code>.
+            Построен на HD-примитивах <code>VibrationEffect.Composition</code> (<code>LOW_TICK</code>, <code>TICK</code>, <code>CLICK</code>, <code>THUD</code>, <code>QUICK_RISE</code>) через <code>USAGE_TOUCH</code>. На устройствах без примитивов (например, <strong>Sony Xperia 5 IV</strong> на Android 14 с <code>mSupportedBraking=[]</code>) автоматически переходит на аппаратные <code>TEXTURE_TICK</code> / <code>EFFECT_TICK</code>. В настройках есть 3 уровня силы, тест эффектов и ползунок шага прокрутки <code>48–240 dp</code>.
           </p>
           <div class="chip-row">
             <span class="m3-chip">USAGE_TOUCH</span>
@@ -360,9 +405,9 @@
               <line x1="10" y1="4" x2="10" y2="20"></line>
             </svg>
           </div>
-          <h3 class="m3-card__title" data-i18n="features.adaptiveTitle">Адаптивный M3E и Material You</h3>
+          <h3 class="m3-card__title" data-i18n="features.adaptiveTitle">Адаптивный M3E и тёмный Monet</h3>
           <p class="m3-card__text" data-i18n="features.adaptiveText">
-            Динамические цвета, 4 встроенные палитры, органические формы (<code>Cookie4Sided</code>, <code>Cookie9Sided</code>, <code>Clover4Leaf</code>), плавающие шапка и композер, а также двухпанельный режим list-detail для планшетов и складных экранов.
+            Динамические цвета с улучшенным контрастом расшифровок и цитат в тёмной Monet-палитре, 4 пресета, органические формы (<code>Cookie4Sided</code>, <code>Cookie9Sided</code>, <code>Clover4Leaf</code>) и двухпанельный режим list-detail для планшетов и складных экранов.
           </p>
         </article>
 
@@ -396,6 +441,7 @@
 
       <div class="lab-tabs" role="tablist" aria-label="Разделы обзора Secuex">
         <button type="button" class="lab-tab is-active" data-tab="screens" role="tab" aria-selected="true" aria-controls="panel-screens" id="tab-screens" data-i18n="lab.tabScreens">Экраны M3E</button>
+        <button type="button" class="lab-tab" data-tab="changelog" role="tab" aria-selected="false" aria-controls="panel-changelog" id="tab-changelog" data-i18n="lab.tabChangelog">Что нового</button>
         <button type="button" class="lab-tab" data-tab="haptics" role="tab" aria-selected="false" aria-controls="panel-haptics" id="tab-haptics" data-i18n="lab.tabHaptics">LRA Haptics</button>
         <button type="button" class="lab-tab" data-tab="arch" role="tab" aria-selected="false" aria-controls="panel-arch" id="tab-arch" data-i18n="lab.tabArch">Стек и код</button>
       </div>
@@ -438,13 +484,62 @@
             </button>
             <figcaption class="shot-card__caption">
               <strong data-i18n="shots.s2Title">Новый чат и переключатель E2EE</strong>
-              <span data-i18n="shots.s2Desc">Bottom sheet для личного чата, создания или входа в комнату с тумблером сквозного шифрования (Olm / Megolm).</span>
+              <span data-i18n="shots.s2Desc">Bottom sheet для личного чата, создания или входа в комнату с тумблером сквозного шифрования (vodozemac).</span>
             </figcaption>
           </figure>
         </div>
       </div>
 
-      <!-- Tab Panel 2: LRA Haptics Lab -->
+      <!-- Tab Panel 2: Changelog (from whatsnew.md / whatsnew.ru.md) -->
+      <div class="lab-panel" id="panel-changelog" role="tabpanel" aria-labelledby="tab-changelog" hidden>
+        <div class="changelog-list">
+          <article class="changelog-card changelog-card--latest">
+            <div class="changelog-card__head">
+              <span class="changelog-version">v0.4.0</span>
+              <span class="m3-chip" data-i18n="cl.latestBadge">Актуальный релиз</span>
+              <span class="changelog-size">17.0 MiB · arm64-v8a</span>
+            </div>
+            <ul class="changelog-items" data-i18n="cl.v040List">
+              <li><strong>Настоящее Matrix E2EE на <code>matrix-sdk-crypto</code> (<code>vodozemac</code>):</strong> замена самописного Olm/Megolm и <code>bouncycastle-bcprov</code> на <code>crypto-android:26.12.17</code> (<code>OlmMachine</code>, <code>16 KB</code>) с проверенной совместимостью с <strong>Element Classic</strong>, зашифрованным SQLite-хранилищем и ротацией Megolm.</li>
+              <li><strong>Усиление безопасности:</strong> без отката на открытые <code>SharedPreferences</code>, HTTPS-only, <code>allowBackup="false"</code>, обязательный <code>hashes.sha256</code> для вложений в <code>AttachmentCrypto</code>, вырезание <code>Log.v/d/i</code> в release.</li>
+              <li><strong>Переписка и UI:</strong> полное меню эмодзи-реакций (4 категории), 5 разделов настроек M3E, постоянные черновики для каждого чата и улучшенный контраст в тёмной Monet-палитре.</li>
+            </ul>
+          </article>
+
+          <article class="changelog-card">
+            <div class="changelog-card__head">
+              <span class="changelog-version">v0.3.0</span>
+              <span class="changelog-size">6.6 MB · arm64-v8a</span>
+            </div>
+            <ul class="changelog-items" data-i18n="cl.v030List">
+              <li><strong>Офлайн-расшифровка голосовых (TinyASR v10):</strong> <code>libsecuex_asr.so</code> (2.0 МБ, <code>16 KB</code>), работа с E2EE-голосовыми, декодирование <code>.m4a</code> / <code>.ogg</code> в 16 kHz mono PCM.</li>
+              <li><strong>38 INT4 языковых паков по требованию</strong> (~29–38 МБ, изначально 0 МБ в APK), поиск, прогресс, отмена и удаление + опциональные <code>tinylid</code> (~3.7 МБ), <code>tinypar</code> (~0.7 МБ) и авто-<code>silero_vad.onnx</code> (~1.9 МБ).</li>
+              <li><strong>Кнопка <code>→A</code> в пузырьке</strong> с карточкой расшифровки, локальным кешем и экраном настроек Voice transcription.</li>
+            </ul>
+          </article>
+
+          <article class="changelog-card">
+            <div class="changelog-card__head">
+              <span class="changelog-version">v0.2.0</span>
+            </div>
+            <ul class="changelog-items" data-i18n="cl.v020List">
+              <li>Голосовые сообщения: запись с живой формой волны, воспроизведение с перемоткой и скоростью <code>1× / 1.5× / 2×</code>.</li>
+              <li>Настраиваемая реакция по двойному тапу, доработанная шторка действий и LRA-виброотклик с интервалом толчков.</li>
+            </ul>
+          </article>
+
+          <article class="changelog-card">
+            <div class="changelog-card__head">
+              <span class="changelog-version">v0.1.0</span>
+            </div>
+            <ul class="changelog-items" data-i18n="cl.v010List">
+              <li>Первый публичный релиз: Matrix-переписка, дизайн Material 3 Expressive, свои папки, мгновенная смена языка, фоновый онлайн и уведомления.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+
+      <!-- Tab Panel 3: LRA Haptics Lab -->
       <div class="lab-panel" id="panel-haptics" role="tabpanel" aria-labelledby="tab-haptics" hidden>
         <div class="haptics-lab">
           <div class="haptics-lab__controls">
@@ -518,7 +613,7 @@
                 <tbody>
                   <tr>
                     <td data-i18n="arch.lLang">Язык</td>
-                    <td>Kotlin <code>2.4.21</code> (JVM 17)</td>
+                    <td>Kotlin <code>2.4.21</code> (JVM 17), C++17 / JNI</td>
                   </tr>
                   <tr>
                     <td data-i18n="arch.lUi">Интерфейс</td>
@@ -534,11 +629,15 @@
                   </tr>
                   <tr>
                     <td data-i18n="arch.lMedia">Медиа</td>
-                    <td>Coil <code>2.7.0</code> (<code>coil-compose</code>, <code>coil-gif</code>)</td>
+                    <td>Coil <code>2.7.0</code>, <code>MediaExtractor</code> / <code>MediaCodec</code></td>
+                  </tr>
+                  <tr>
+                    <td>ASR</td>
+                    <td>TinyASR v10 (<code>libsecuex_asr.so</code>, 2.0 MB, <code>arm64-v8a</code>, <code>16 KB</code>)</td>
                   </tr>
                   <tr>
                     <td data-i18n="arch.lCrypto">Криптография и хранение</td>
-                    <td>Bouncy Castle <code>1.79</code>, Security Crypto <code>1.1.0</code></td>
+                    <td><code>matrix-sdk-crypto:26.12.17</code> (<code>vodozemac</code>), <code>AttachmentCrypto</code>, Security Crypto <code>1.1.0</code></td>
                   </tr>
                   <tr>
                     <td data-i18n="arch.lTest">Тестирование</td>
@@ -555,33 +654,34 @@
 
           <div class="arch-card">
             <h3 class="m3-card__title" data-i18n="arch.treeTitle">Модульная структура</h3>
-            <pre class="code-tree"><code>app/src/main/java/com/semyqofu/secuex/
-├── SecuexApp.kt           # Wiring &amp; notifications
-├── MainActivity.kt        # Edge-to-edge, SSO, deep links
-├── MainViewModel.kt       # UI state, folders, preferences
-├── matrix/
-│   ├── MatrixApiClient.kt # /_matrix/client/v3 API
-│   ├── MatrixRepository.kt# Sync loop, optimistic queue
-│   ├── MatrixSyncParser.kt# Incremental /sync JSON parser
-│   ├── SessionStorage.kt  # EncryptedSharedPreferences
-│   ├── DemoMatrixData.kt  # Local demo workspace
-│   └── e2ee/              # E2eeManager, OlmCrypto, CanonicalJson
-├── service/
-│   ├── MatrixSyncService.kt
-│   ├── SecuexNotificationHelper.kt
-│   ├── BootReceiver.kt
-│   └── NotificationActionReceiver.kt
-└── ui/
-    ├── SecuexRoot.kt      # Adaptive nav &amp; live RU/EN
-    ├── haptics/           # SecuexHaptics (LRA engine)
-    ├── theme/             # M3E presets &amp; tokens
-    ├── components/        # Expressive shapes &amp; media viewer
-    └── screens/           # Login, RoomList, Chat, Settings</code></pre>
+            <pre class="code-tree"><code>app/src/main/
+├── cpp/
+│   ├── CMakeLists.txt           # libtinyasr.a → libsecuex_asr.so
+│   └── secuex_asr_jni.cpp       # JNI bridge to TinyASR / tinylid
+└── java/com/semyqofu/secuex/
+    ├── SecuexApp.kt             # Wiring, notifications &amp; ASR
+    ├── MainActivity.kt          # Edge-to-edge, SSO, deep links
+    ├── MainViewModel.kt         # State, drafts, folders &amp; ASR
+    ├── asr/                     # TinyASR catalog, PCM decoder, cache
+    ├── matrix/
+    │   ├── MatrixApiClient.kt   # /_matrix/client/v3 API
+    │   ├── MatrixRepository.kt  # Sync loop, optimistic queue
+    │   ├── SessionStorage.kt    # EncryptedSharedPreferences
+    │   └── e2ee/                # E2eeManager (vodozemac), AttachmentCrypto
+    ├── service/                 # MatrixSyncService, notifications, Boot
+    └── ui/
+        ├── audio/               # VoiceMessageController
+        ├── haptics/             # SecuexHaptics (LRA engine)
+        ├── theme/               # M3E presets &amp; tokens
+        ├── components/          # ReactionPicker, ASR packs, media viewer
+        └── screens/             # Login, RoomList, Chat, Settings (5)
+scripts/build-tinyasr.sh         # Builds libtinyasr.a (~750 KB src)</code></pre>
 
             <h4 class="arch-sub" data-i18n="arch.permsTitle">Разрешения Android</h4>
             <div class="chip-row">
               <span class="m3-chip"><code>INTERNET</code></span>
               <span class="m3-chip"><code>ACCESS_NETWORK_STATE</code></span>
+              <span class="m3-chip"><code>RECORD_AUDIO</code></span>
               <span class="m3-chip"><code>POST_NOTIFICATIONS</code></span>
               <span class="m3-chip"><code>FOREGROUND_SERVICE_REMOTE_MESSAGING</code></span>
               <span class="m3-chip"><code>RECEIVE_BOOT_COMPLETED</code></span>
@@ -606,9 +706,9 @@
           </p>
 
           <div class="download-banner__meta">
-            <span class="meta-pill" data-latest-version>v0.2.0</span>
+            <span class="meta-pill" data-latest-version>v0.4.0</span>
+            <span class="meta-pill">arm64-v8a · 17.0 MiB</span>
             <span class="meta-pill">Android 8.0+ (API 26)</span>
-            <span class="meta-pill">Kotlin · Jetpack Compose</span>
             <span class="meta-pill">MIT License</span>
           </div>
 
@@ -708,6 +808,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
